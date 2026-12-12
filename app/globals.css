@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --background: #fafafa;
+  --foreground: #121212;
+  --card: #fff;
+  --muted: #efefeb;
+  --muted-foreground: #53534f;
+  --primary: #ffd600;
+  --primary-foreground: #121212;
+  --secondary: #c62828;
+  --secondary-foreground: #fff;
+  --border: #d7d7d1;
+  --ring: #795f00;
+  --radius: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #121212;
+    --foreground: #fafafa;
+    --card: #1e1e1e;
+    --muted: #282828;
+    --muted-foreground: #bcbcb5;
+    --border: #454541;
+    --ring: #ffd600;
+  }
+}
+
+@theme inline {
+  --font-sans: Geist, system-ui, "Noto Sans Myanmar", "Myanmar Text", sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: #c62828;
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--ring);
+  --radius-lg: var(--radius);
+}
+
+body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+.feedback-error { border-inline-start: 3px solid var(--secondary); padding: 0.5rem 0.75rem; font-size: 0.9rem; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+:lang(mnw) { font-family: "Noto Sans Myanmar", "Myanmar Text", sans-serif; line-height: 1.8; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: var(--primary); border-radius: 9px; width: 36px; height: 36px; }
+.brand-mark i { background: #121212; width: 3px; height: 9px; border-radius: 3px; }
+.brand-mark i:nth-child(even) { height: 17px; }
+.brand-mark i:nth-child(3) { height: 23px; }
+.echo-art { position: relative; isolation: isolate; overflow: hidden; width: min(100%, 25rem); aspect-ratio: 1; flex-shrink: 0; background: #ffd600; border-radius: 4px; }
+.echo-rings { position: absolute; inset: 0 50% 0 0; background: repeating-radial-gradient(ellipse at 100% 50%, #171710 0 4%, transparent 4.3% 8%); }
+.echo-return { inset: 0 0 0 50%; transform: rotate(180deg) translateY(-18%); }

@@ -1,0 +1,18 @@
+# Development roadmap
+
+| Phase | Deliverable |
+| --- | --- |
+| 1. Project foundation | Next.js, strict checks, design guidance, pg connection, transactional migrations and health check. |
+| 2. Authentication | Better Auth, schema, verified email, recovery, sessions, profiles and roles. |
+| 3. Design system and layout | Responsive shell, navigation, theme controls, homepage, cards and player interface. |
+| 4. Podcast management | Creator onboarding, shows, categories, ownership and cover artwork. |
+| 5. Episode management | Drafts, R2 uploads, FFprobe validation, publishing and unpublishing. |
+| 6. Audio streaming | Persistent player, range delivery, queue, speed, history, resume and Media Session. |
+| 7. Discovery | Featured, popular, trending and recent content with Mon Unicode search. |
+| 8. Community | Follows, likes, comments, bookmarks, playlists, notifications and reports. |
+| 9. Creator analytics | Deduplicated plays, listening statistics and creator dashboards. |
+| 10. Administration | Management, moderation, platform analytics and audit logs. |
+| 11. Production preparation | Security, accessibility, performance, integration and E2E review, build and recovery planning. |
+| 12. Deployment | Deferred until hosting and infrastructure are selected separately. |
+
+End each phase with verification and a progress report. Phase 2 requires an explicit instruction to continue.
