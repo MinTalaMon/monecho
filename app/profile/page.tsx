@@ -21,7 +21,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
     <p className="my-4 text-sm">Preferred language · {languages[profile.preferredLanguage]}</p>
     <nav aria-label="Account links" className="flex flex-wrap gap-x-5 border-t border-border">
       <AccountLink href="/profile/edit">Edit profile</AccountLink><AccountLink href="/settings">Account settings</AccountLink>
-      {(user.role === "creator" || user.role === "admin") && <AccountLink href="/studio">Creator Studio</AccountLink>}
+      {user.role === "user" ? <AccountLink href="/become-creator">Become a creator</AccountLink> : <AccountLink href="/studio">Creator Studio</AccountLink>}
       {user.role === "admin" && <AccountLink href="/admin">Administration</AccountLink>}
     </nav>
   </AccountShell>;

@@ -1,5 +1,59 @@
 # MonEcho development progress
 
+## Phase 4 — Podcast management
+
+December 12, 2026. Implemented creator enrollment and profile editing on existing verified accounts. Added Creator Studio and connected public discovery to PostgreSQL. The studio reports actual show counts and allows search, status filters, update sorting and pagination. Published shows display an empty episode section. No episode, streaming, community or analytics work has started.
+
+### Pages and files
+
+- Added `app/become-creator/page.tsx`, Studio layout, loading state, actions and pages under `app/studio/profile` and `app/studio/podcasts` for listing, creating, managing and editing. Updated `app/studio/page.tsx`, the listener profile, shared layout, navigation, library copy, player preview and `app/globals.css`.
+- Replaced sample data in the home, Explore, category index and detail, podcast, creator and search pages. The episode route returns not found until real episodes exist. Scoped loading boundaries to Studio, Explore and search so unavailable public podcasts return HTTP 404.
+- Created CreatorForm, PodcastForm, StudioShows and StatusActions in `components/studio`. Updated catalog cards, featured shows, search controls and pagination in `components/catalog`. Cards use permission-checked cover URLs. Creator images use optional public HTTPS URLs with initials as fallback.
+- Added `app/api/podcasts/route.ts`, `app/api/podcasts/[id]/route.ts`, `app/api/artwork/[id]/route.ts`, `lib/validations/podcast.ts`, `lib/manage.ts`, `lib/podcast-request.ts`, `lib/artwork.ts` and `lib/storage.ts`. Updated `lib/catalog.ts` and `lib/db.ts` for bounded reads and transactions.
+- Added `database/migrations/0004_podcast_management.sql`. Updated `.env.example`, `next.config.ts`, `package.json`, lockfile, `playwright.config.ts`, README, AGENTS, DESIGN_SYSTEM and the architecture, database, roadmap and progress documents.
+- Added artwork unit tests, `tests/integration/podcasts.ts`, `tests/e2e/studio-journey.ts` and the Playwright-only `tests/e2e/memory-storage.mjs`. Extended the migration, account and discovery suites.
+
+### Database and security
+
+Ran `npm run db:migrate` twice against the local monecho database. The first run added creators, podcasts, categories, podcast_categories and artwork_cleanup. The second had no pending migrations. Read-only checks through PostgreSQL confirmed four migration records, twelve active categories with distinct slugs, successful pool connectivity and zero test creators or shows in the working database. The existing account and profile tables were preserved.
+
+Session-derived ownership applies to reads and edits, including administrators. Creator registration and promotion are atomic. Only an existing listener role changes to creator. Publication requires a description, an active category and a validated cover. Archive and unpublish require confirmation. Restore returns to draft. The cover route checks visibility on every request. A failed replacement preserves the prior database reference. Failed object deletes retry on later cover uploads.
+
+### Verification
+
+- Installed `@aws-sdk/client-s3` 3.1189.0 and made Sharp 0.35.6 a direct dependency for server-side image decoding. `npm audit` reported zero known vulnerabilities.
+- `npm run lint`, `npm run typecheck`, `npm test` (21 unit tests), `npm run test:db` (one integration scenario), `npm run build` and `npm run test:e2e` (nine Edge tests) all passed. The integration and browser runs used a disposable local PostgreSQL 18 cluster.
+- Covered concurrent migrations, duplicate accounts and usernames, rollback, inactive categories, pagination, isolated upload limits, Mon text, draft creation, category changes, invalid image bytes, cover replacement and cleanup, private reads, cross-owner denial, wrong origin, publish, unpublish, archive, restore, dashboard totals, public listings and account recovery. Checked discovery, creation, dashboard, management list and published detail widths at 375, 768, 1024 and 1440 px. Theme, keyboard and Mon font checks use the production build.
+
+### Environment and handoff
+
+Follow [README setup and manual verification](../README.md#try-the-catalog-and-creator-studio). Live Cloudflare R2 and Resend credentials were unavailable. Tests used an in-memory S3 transport and local mail capture. Real bucket operations and inbox delivery remain unverified. A private bucket is required for new covers. Keep `R2_PUBLIC_URL` empty. No changes were made to local secrets. Phase 5 awaits explicit instruction.
+
+## Phase 3 — Design system and UI layout
+
+December 12, 2026. Completed the listener interface with a development catalog, responsive navigation, three theme preferences and a persistent player preview. The shared layout renders per request. It uses the existing verified session and keeps protected routes guarded on the server.
+
+### Deliverables and files
+
+| Area | Implementation |
+| --- | --- |
+| Layout | Updated `app/layout.tsx`, `app/page.tsx`, `app/globals.css`, `components/account/shell.tsx` and `lib/session.ts`. Added `components/layout/navigation.tsx`, `app/loading.tsx`, `app/error.tsx` and `app/icon.png`. |
+| Catalog | Added `lib/catalog.ts` and cards, featured carousel, search input and share action in `components/catalog/`. Added pages under `app/explore`, `app/search`, `app/categories`, `app/podcasts`, `app/episodes`, `app/creators` and `app/library`. One guarded optional catch-all covers the library root, following, history and saved episodes. |
+| Player | Added `components/player/player.tsx`. React Context shares the selected preview. Native dialog controls provide expansion and queue information. |
+| Assets and dependencies | Added ten locally optimized WebP assets in `public/art/` and licensed DM Sans and Noto Sans Myanmar subsets in `public/fonts/`. Added lucide-react 1.91.0 to package.json and package-lock.json. |
+| Tests and guidance | Extended `tests/e2e/accounts.spec.ts`, added `tests/e2e/discovery.spec.ts` and updated DESIGN_SYSTEM.md, README.md, docs/ARCHITECTURE.md and this progress log. |
+
+### Verification
+
+- Confirmed the local monecho connection, guest session and HTTP health. The existing account journey passed before implementation. The application schema stayed at migration 0003. Integration and account tests used a disposable PostgreSQL 18 cluster and loopback email receiver.
+- Ran `npm install lucide-react`, `npm ls lucide-react --depth=0`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:db`, `npm run test:e2e` and `git diff --check`. The build, lint and type checks passed. All 16 unit tests, one SQL integration test and nine Playwright tests passed.
+- Checked 375, 768, 1024 and 1440 px in headless Edge. Confirmed responsive navigation, no horizontal overflow in the discovery journeys, dock positioning, player selection across client navigation, carousel, sorting, category filtering, recent searches, light/dark/system themes, keyboard disclosure and Escape behavior. Chromium's rendered-font inspection confirmed Noto Sans Myanmar glyphs for real Mon text. Reviewed screenshots and corrected a wrapped sidebar label and missing site icon. Final discovery runs reported zero unexpected page or console errors.
+- Additional browser checks covered category-to-creator navigation, empty search results, registration controls, theme menus and bottom form clearance at all four widths. Verified guest redirects, signed-in menus and library access alongside the existing registration, recovery, profile, role and logout journey. Accessibility checks covered keyboard and browser behavior. Screen-reader and physical-device testing remain unverified.
+
+### Scope and handoff
+
+Use the README listener walkthrough to reproduce the checks. Sample categories, dates, durations, creators, ordering and art are development fixtures. Real listening history is unavailable, so Continue Listening stays hidden. Streaming, queue operations, community actions, notification delivery and database search await their respective phases. Live account mail still requires Resend credentials. Phase 4 requires explicit instruction.
+
 ## Phase 2 — Authentication and user profiles
 
 December 11, 2026. All ten requested routes are implemented. The configured local monecho development database is reachable, migrated and healthy over HTTP. Live email delivery awaits a Resend sending key and verified sender.

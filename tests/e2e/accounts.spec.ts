@@ -2,9 +2,11 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import pg from "pg";
+import { exerciseStudio } from "./studio-journey";
 
 test("guests are redirected from every private page", async ({ page }) => {
-  for (const path of ["/profile", "/profile/edit", "/settings", "/studio", "/admin"]) {
+  test.setTimeout(90_000);
+  for (const path of ["/profile", "/profile/edit", "/settings", "/studio", "/admin", "/library", "/library/history", "/library/following", "/library/saved", "/become-creator", "/studio/podcasts", "/studio/profile"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
   }
@@ -12,7 +14,7 @@ test("guests are redirected from every private page", async ({ page }) => {
 
 test("verified listener account from registration through recovery and logout", async ({ page, request }) => {
   test.skip(!process.env.TEST_DATABASE_URL, "Requires a dedicated migrated test database.");
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   const email = `listener-${randomUUID()}@example.test`;
   const password = randomUUID();
@@ -68,6 +70,13 @@ test("verified listener account from registration through recovery and logout", 
       await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
     }
     await login(password);
+    await page.getByLabel("Account menu").click();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Settings" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Administration" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.goto("/library/saved");
+    await expect(page.getByText("Saved episodes will appear", { exact: false })).toBeVisible();
+    await page.goto("/profile");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
     const cookie = (await page.context().cookies()).find(item => item.name.endsWith(".session_token"));
@@ -97,8 +106,7 @@ test("verified listener account from registration through recovery and logout", 
       await page.goto(path);
       await expect(page.getByRole("main").getByRole("alert")).toContainText("does not have access");
     }
-    // Provision trusted roles only in the disposable test database.
-    await db.query('UPDATE "user" SET role = $1 WHERE email = $2', ["creator", email]);
+    await exerciseStudio(page, request, db, profile.rows[0].user_id, otherId);
     await page.goto("/studio");
     await expect(page.getByRole("heading", { name: "Creator Studio" })).toBeVisible();
     await page.goto("/admin");

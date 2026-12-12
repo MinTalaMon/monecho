@@ -5,7 +5,7 @@
 | 1. Project foundation | Next.js, strict checks, design guidance, pg connection, transactional migrations and health check. |
 | 2. Authentication | Better Auth, schema, verified email, recovery, sessions, profiles and roles. |
 | 3. Design system and layout | Responsive shell, navigation, theme controls, homepage, cards and player interface. |
-| 4. Podcast management | Creator onboarding, shows, categories, ownership and cover artwork. |
+| 4. Podcast management | Implemented creator onboarding, show lifecycle, categories, ownership and private cover artwork. Live R2 verification awaits credentials. |
 | 5. Episode management | Drafts, R2 uploads, FFprobe validation, publishing and unpublishing. |
 | 6. Audio streaming | Persistent player, range delivery, queue, speed, history, resume and Media Session. |
 | 7. Discovery | Featured, popular, trending and recent content with Mon Unicode search. |
@@ -15,4 +15,4 @@
 | 11. Production preparation | Security, accessibility, performance, integration and E2E review, build and recovery planning. |
 | 12. Deployment | Deferred until hosting and infrastructure are selected separately. |
 
-End each phase with verification and a progress report. Phase 2 requires an explicit instruction to continue.
+End each phase with verification and a progress report. Phases 1–4 are implemented. Start Phase 5 only after explicit instruction.

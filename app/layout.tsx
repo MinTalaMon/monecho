@@ -1,12 +1,30 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { cookies } from "next/headers";
+import { AppHeader, AppSidebar, MobileNavigation } from "@/components/layout/navigation";
+import { AudioPlayer } from "@/components/player/player";
+import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "MonEcho — The Voice of Mon People",
   description: "A home for Mon-language podcasts, stories and conversations.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const [user, preferences] = await Promise.all([currentUser(), cookies()]);
+  const preference = preferences.get("monecho-theme")?.value;
+  const theme = preference === "dark" || preference === "light" ? preference : "system";
+  const viewer = user && { name: user.name, role: user.role, image: user.image };
+  return <html lang="en" data-theme={theme}><body>
+    <a href="#content" className="skip">Skip to content</a>
+    <AudioPlayer>
+      <AppSidebar role={user?.role}/>
+      <div className="workspace">
+        <AppHeader viewer={viewer} theme={theme}/>
+        <main id="content" tabIndex={-1}>{children}</main>
+      </div>
+      <MobileNavigation/>
+    </AudioPlayer>
+  </body></html>;
 }

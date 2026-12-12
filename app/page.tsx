@@ -1,29 +1,28 @@
+import Image from "next/image";
 import Link from "next/link";
-import { buttonClass } from "@/components/ui/button";
+import { categories, publicCreators, publishedShows } from "@/lib/catalog";
+import { FeaturedPodcast } from "@/components/catalog/featured";
+import { CategoryCards, CreatorCards, PodcastGrid, SectionHeader } from "@/components/catalog/cards";
 
-export default function Home() {
-  return (
-    <main className="mx-auto flex min-h-svh max-w-6xl flex-col justify-center gap-12 px-6 py-14 sm:px-12 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
-      <div className="max-w-xl">
-        <p className="mb-10 flex items-center gap-3 text-2xl font-bold tracking-tight">
-          <span aria-hidden="true" className="brand-mark"><i /><i /><i /><i /><i /></span>
-          MonEcho
-        </p>
-        <h1 className="text-6xl leading-[0.99] font-semibold tracking-[-0.065em] sm:text-8xl">
-          The Voice of Mon People
-        </h1>
-        <p className="mt-7 max-w-md text-lg leading-relaxed text-muted-foreground">
-          A home for Mon-language podcasts, stories and conversations from Mon communities worldwide.
-        </p>
-        <nav aria-label="Account" className="mt-7 flex items-center gap-5">
-          <Link href="/profile" className={buttonClass}>My account</Link>
-          <Link href="/register" className="inline-flex min-h-11 items-center underline underline-offset-4">Create account</Link>
-        </nav>
-      </div>
-      <div aria-hidden="true" className="echo-art">
-        <div className="echo-rings" />
-        <div className="echo-rings echo-return" />
-      </div>
-    </main>
-  );
+export default async function Home() {
+  const configured = Boolean(process.env.DATABASE_URL);
+  const [shows, people, topics] = configured
+    ? await Promise.all([publishedShows(), publicCreators(), categories()]) : [[], [], []];
+  return <>
+    <h1 className="sr-only">The Voice of Mon People</h1>
+    {shows.length ? <FeaturedPodcast shows={shows.slice(0, 3)}/> :
+      <section className="hero">
+        <Image src="/art/river.webp" fill priority sizes="100vw" alt="A golden pagoda overlooking a river at sunset"/>
+        <div className="hero-copy">
+          <div className="eyebrow">MonEcho</div><h2 lang="mnw">ဘာသာမန်</h2>
+          <p>Share your stories, history and culture through Mon-language podcasts.</p>
+          <Link className="pill primary" href="/become-creator">Become a creator</Link>
+        </div>
+      </section>}
+    <SectionHeader title="Recently published" href="/explore"/>
+    {shows.length ? <PodcastGrid shows={shows.slice(0, 5)}/> :
+      <p className="muted">{configured ? "No podcasts have been published yet." : "The catalog is currently unavailable."}</p>}
+    {topics.length > 0 && <><SectionHeader title="Browse categories" href="/categories"/><CategoryCards items={topics.slice(0, 6)}/></>}
+    {people.length > 0 && <><SectionHeader title="Creators" href="/search?tab=creators"/><CreatorCards items={people.slice(0, 6)}/></>}
+  </>;
 }

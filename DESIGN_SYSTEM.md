@@ -1,25 +1,35 @@
 # MonEcho design system
 
-The Voice of Mon People. The identity pairs a compact sound-wave mark with a bold wordmark. Use the warm yellow for the brand and primary actions. A restrained editorial layout gives Mon-language titles space to breathe.
+MonEcho pairs a five-bar sound mark with a bold wordmark and the tagline “The Voice of Mon People”. Give cover art and show titles visual priority. The yellow primary action and current navigation item identify the next action and current location. Use red for error accents alongside explicit messages.
+
+## Tokens
+
+The CSS variables in `app/globals.css` feed Tailwind's semantic colors and the shared shadcn/ui controls. The theme disclosure offers Light, Dark and System. A one-year preference cookie supplies the initial server-rendered theme. System follows device changes through CSS color-scheme.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| Canvas | #FAFAFA | #121212 |
-| Surface | #FFFFFF | #1E1E1E |
-| Text | #121212 | #FAFAFA |
-| Primary / text on primary | #FFD600 / #121212 | #FFD600 / #121212 |
-| Secondary red | #C62828 | #C62828 |
+| Background | #FAFAFA | #121212 |
+| Card / surface | #FFFFFF | #1E1E1E |
+| Foreground | #171717 | #FFFFFF |
+| Border | #E5E7EB | #303030 |
+| Muted text | #606066 | #B0B0B5 |
+| Primary / foreground | #FFD600 / #171717 | #FFD600 / #171717 |
+| Secondary / foreground | #C62828 / #FFFFFF | #C62828 / #FFFFFF |
+| Focus ring | #765F00 | #FFD600 |
 
-Use white on solid red and dark ink on yellow. Use text and icons together for error or status signals. Follow the device theme in the foundation. A personal theme preference belongs to the layout phase.
+- Use local variable DM Sans and Noto Sans Myanmar at weights 400–800. Mark Mon text with `lang="mnw"`, use 1.9 line height and normal tracking. The bundled Myanmar subset includes the Mon code points used by “ယေန်သၞာၚ်မန်” and “ဘာသာမန်”. Font licenses live alongside the WOFF2 files.
+- Body text is 16 px, supporting text 12–14 px, section titles 21–26 px and page titles 30–46 px. The featured heading scales from 2.05 to 3.8 rem.
+- Use Tailwind's 4 px spacing unit, 16–48 px fluid gutters, 12 px card corners, 18 px featured artwork corners, pill controls, one-pixel dividers and a soft popover shadow.
+- Use visible keyboard focus, native disabled controls and clear empty/error text. Show current links with aria-current. Support reduced motion by enabling the cover lift only when motion is permitted.
 
-## Type and space
+## Layout
 
-Use locally available Geist or system sans for interface text. For Mon script prefer Noto Sans Myanmar, Myanmar Text and compatible system fallbacks. Mark Mon content with lang="mnw", allow wrapping and give Mon text at least 1.8 line height. Avoid tracking adjustments on Mon script. Use a four-pixel spacing scale with 16–24 px mobile gutters and wider desktop margins.
+Below 640 px the compact header, two-column cover grid, 68 px mini player and five-item bottom navigation share the viewport. Safe-area padding is included in the navigation height. At 640 px, add header search, three cover columns and side-by-side detail pages. At 1024 px, switch to five cover columns, a scrollable 215–265 px fixed sidebar and a full-width 92 px player. Reserve space for the dock in content padding and focus scrolling.
 
-## Layout and components
+## Components
 
-Use one column on compact screens. In the layout phase introduce a desktop sidebar, bottom navigation on mobile, cover-art cards and compact episode lists. Use the same visual hierarchy for studio and admin forms. Keep loading placeholders stable and empty states actionable.
+Use section headings and linked artwork cards for shows, an empty episode section and a creator image with an initial when no URL is supplied. Use filters with URL state so results can be bookmarked and revisited. Pair server-rendered cards with small client controls for sharing, the manual featured carousel, recent searches and menus. Keep account forms in the shared shell.
 
-Keep a persistent mini player above the mobile navigation. Provide an expanded view for queue, speed and seek controls. Label all icon controls, expose playback state, support keyboard activation and use a labeled native range input for seeking.
+The mini player opens a native modal with a close control, Escape dismissal and queue information. The player shows “Nothing playing” with inactive transport controls until playback is available.
 
-Provide visible focus, semantic headings, skip navigation when repeated navigation is present, large touch targets and reduced-motion support. Check both themes, keyboard navigation and narrow screens before shipping UI changes.
+Creator Studio uses the same shell, field labels, primary buttons and focus rings. Count tiles link to filtered lists. Show rows wrap on narrow screens and spell out the publication state. Keep drafts identifiable when artwork is missing. Group category checkboxes under a legend, describe image limits beside the input and provide progress, error and success text. Confirm archive and unpublish actions. Restore always returns to draft.

@@ -4,10 +4,11 @@ import { expect, it } from "vitest";
 import pg from "pg";
 import { GET } from "../../app/api/health/db/route";
 import { getPool } from "../../lib/db";
+import { checkPodcastTransactions } from "./podcasts";
 
 const execute = promisify(execFile);
 
-it("serializes migration runs, records the baseline once and serves a real health query", async () => {
+it("serializes migrations and verifies health, ownership, pagination and creator transactions", async () => {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) throw new Error("Set TEST_DATABASE_URL to an empty, dedicated test database.");
   const client = new pg.Client({ connectionString: url });
@@ -30,6 +31,7 @@ it("serializes migration runs, records the baseline once and serves a real healt
     const response = await GET();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ database: "available" });
+    await checkPodcastTransactions(client);
   } finally {
     if (process.env.DATABASE_URL === url) await getPool().end();
     if (oldUrl === undefined) delete process.env.DATABASE_URL;
