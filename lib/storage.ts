@@ -1,6 +1,6 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { z } from "zod";
-import { InputError } from "./validations/podcast";
+import { InputError } from "./input-error.ts";
 
 const config = z.object({
   R2_ACCOUNT_ID: z.string().regex(/^[a-f0-9]{32}$/),
@@ -13,9 +13,9 @@ export function artworkConfigured() {
   return config.safeParse(process.env).success;
 }
 
-function bucket() {
+export function bucket() {
   const result = config.safeParse(process.env);
-  if (!result.success) throw new InputError("Cover storage is unavailable. You can save a draft without artwork.", 503);
+  if (!result.success) throw new InputError("Storage is unavailable. You can still save a draft.", 503);
   const settings = result.data;
   const client = new S3Client({
     region: "auto",
@@ -49,7 +49,7 @@ export async function getCover(Key: string) {
   } finally { client.destroy(); }
 }
 
-export async function removeCover(Key: string) {
+export async function removeObject(Key: string) {
   const { client, Bucket } = bucket();
   try {
     await client.send(new DeleteObjectCommand({ Bucket, Key }), { abortSignal: AbortSignal.timeout(5000) });

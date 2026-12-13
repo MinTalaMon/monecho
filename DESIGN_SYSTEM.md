@@ -28,8 +28,8 @@ Below 640 px the compact header, two-column cover grid, 68 px mini player and fi
 
 ## Components
 
-Use section headings and linked artwork cards for shows, an empty episode section and a creator image with an initial when no URL is supplied. Use filters with URL state so results can be bookmarked and revisited. Pair server-rendered cards with small client controls for sharing, the manual featured carousel, recent searches and menus. Keep account forms in the shared shell.
+Use section headings and linked artwork cards for shows, linked episode rows with publication dates and durations and a creator image with an initial when no URL is supplied. Use filters with URL state so results can be bookmarked and revisited. Pair server-rendered cards with small client controls for sharing, the manual featured carousel, recent searches and menus. Keep account forms in the shared shell.
 
-The mini player opens a native modal with a close control, Escape dismissal and queue information. The player shows “Nothing playing” with inactive transport controls until playback is available.
+The mini player opens a native modal with a close control, Escape dismissal and queue information. The player shows “Nothing playing” with inactive transport controls until global playback is available. Episode detail and owner preview pages use labeled native audio controls. Show separate publication and audio states, real transfer progress and an explicit cancel action. Use the podcast artwork when an episode has no cover.
 
 Creator Studio uses the same shell, field labels, primary buttons and focus rings. Count tiles link to filtered lists. Show rows wrap on narrow screens and spell out the publication state. Keep drafts identifiable when artwork is missing. Group category checkboxes under a legend, describe image limits beside the input and provide progress, error and success text. Confirm archive and unpublish actions. Restore always returns to draft.

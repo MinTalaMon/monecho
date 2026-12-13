@@ -12,6 +12,12 @@ flowchart LR
     Management --> Session
     Management --> Pool
     Management -->|Validated WebP| R2[(Private R2)]
+    Browser -->|Signed PUT and range GET| R2
+    Browser --> Episodes[Episode Route Handlers]
+    Episodes --> Session
+    Episodes --> Pool
+    Episodes -->|Bounded read and conditional copy| R2
+    Episodes --> Probe[Local FFprobe]
     Browser --> Cover[Artwork Route Handler]
     Cover --> Pool
     Cover --> R2
@@ -29,7 +35,7 @@ The database module reads a server-only URL on first use. A process shares up to
 
 The root layout shares the sidebar, header, mobile dock and preview player across routes. React request memoization shares a verified user lookup between the layout and protected pages. Only the display name, avatar and role enter the navigation client. Each private page and mutation still authorizes independently through requireUser.
 
-`lib/catalog.ts` separates publication-filtered lists from owner-scoped reads. Lists use bound query values, deterministic ordering and ten results per page with an eleventh row indicating more. Category, creator and search parameters remain in the URL. A creator appears publicly with their first published show. Public queries omit account details and storage keys. The browser keeps up to five recent searches in session storage. The shared player remains idle until real episodes and playback are available.
+`lib/catalog.ts` separates publication-filtered lists from owner-scoped reads. Lists use bound query values, deterministic ordering and ten results per page with an eleventh row indicating more. Category, creator and search parameters remain in the URL. A creator appears publicly with their first published show. Public queries omit account details and storage keys. The browser keeps up to five recent searches in session storage. Native episode playback is page-local. The persistent player remains a preview until Phase 6.
 
 ## Creator Studio and artwork
 
@@ -38,6 +44,15 @@ The root layout shares the sidebar, header, mobile dock and preview player acros
 - The client previews a local file and displays transfer progress. The server checks ownership, limits attempts per creator and uses Sharp to verify type, dimensions and complete decoding. It strips metadata and writes a bounded WebP under a fresh random key through `lib/storage.ts`. Originals never reach R2.
 - Before upload, a cleanup reservation protects against interrupted writes. The database transaction claims the pending key and queues any replaced key. After commit the app removes unreferenced objects. Failed writes trigger immediate cleanup. Unfinished deletes and expired reservations are retried in batches of four on subsequent cover writes. Cleanup requires further traffic if a delete fails.
 - `GET /api/artwork/[id]` authorizes each request by publication state or verified ownership, returns 404 on denied reads and sends WebP with private no-store headers. The Next.js optimizer is restricted to static art. Keep the bucket private. Public HTTPS creator images load directly in the browser with the referrer suppressed.
+
+## Episode management and delivery
+
+- `lib/episodes.ts` joins episodes to their podcast and creator. Owner queries use the verified account ID. Public queries require both publication flags and ready audio. The same predicate guards private artwork and playback, with a creator-owner exception for previews. Episode pages expose application routes and omit storage keys.
+- `POST /api/episodes` creates drafts. `POST /api/episodes/[id]` accepts a bounded multipart form for edits or an action of upload, complete, cancel, publish, unpublish, archive or restore. The server checks origin, account, creator role, IDs and ownership. It accepts no browser assertion of duration, storage key or validation state. Invalid requests return 400, 413 or 415, absent sessions 401, denied roles or origins 403, hidden resources 404, conflicts 409, inactive uploads 410, validation errors 422, rate limits 429 and unavailable media services 503.
+- The upload action locks the owner and draft, limits creators to ten attempts per rolling minute and signs a size- and MIME-bound create-only PUT for ten minutes. Only the browser sends the original file to storage. XMLHttpRequest reports actual transfer progress. The server records a distinct attempt with a fresh staging key. A new attempt supersedes pending uploads. Completion binds the attempt ID to its episode. Replays return the completed result or HTTP 202 during concurrent validation.
+- HEAD verifies content length, type and ETag. A conditional GET streams the bounded object to a unique temporary directory. Two simultaneous validations per process are allowed. FFprobe runs without a shell, with a file-only protocol list, MP3 demuxer, one thread, allocation and output limits, and a 30-second deadline. Decoded frame count, sample rate, stream count, codec, duration, bitrate, channel count and size are checked. The storage download has a 90-second timeout and the object copy has a 30-second timeout. Temporary files are removed in a finally block.
+- A conditional R2 CopyObject checks the source ETag and copies the inspected bytes unchanged to a new private delivery key. HEAD confirms the result. A replay of a staging PUT cannot overwrite this object. A transaction rechecks ownership and attempt state before attaching metadata. The prior audio survives failed validation. Successful replacements retire old keys after commit. See the [maintenance procedure](../README.md#try-episode-management).
+- Publication locks the parent and episode, checks the description, ready state and storage object. Playback GETs issue uncached 307 redirects to five-minute signed GETs. R2 handles range requests and returns audio/mpeg. The native player retries the permission-checked URL on a media error and restores its position. Unpublishing blocks new grants immediately. Already-issued URLs and locally buffered bytes can outlive the visibility change. Keep signed query strings out of logs.
 
 ## Authentication and authorization
 

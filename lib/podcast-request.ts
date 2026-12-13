@@ -4,7 +4,7 @@ import { maxArtwork, podcastSchema, InputError } from "./validations/podcast";
 import { z } from "zod";
 
 const maxBody = maxArtwork + 64 * 1024;
-async function readForm(request: Request) {
+export async function readForm(request: Request) {
   const type = request.headers.get("content-type") ?? "";
   if (!type.startsWith("multipart/form-data;") || !request.body) throw new InputError("Submit a podcast form.", 415);
   const reader = request.body.getReader();

@@ -18,18 +18,30 @@ Better Auth manages its user, account, verification and session records through 
 
 ## Creator and podcast schema
 
-`0004_podcast_management.sql` adds creators, podcasts, categories and podcast_categories with text identifiers. Each creator has exactly one unique user_id. Each podcast references its owner and can have many active categories through a composite primary key. Public reads select published rows only. Creator and podcast slugs have independent unique constraints. An optional HTTPS avatar_url is separate from the reserved avatar_key. The only R2 objects in this phase are covers.
+`0004_podcast_management.sql` adds creators, podcasts, categories and podcast_categories with text identifiers. Each creator has exactly one unique user_id. Each podcast references its owner and can have many active categories through a composite primary key. Public reads select published rows only. Creator and podcast slugs have independent unique constraints. An optional HTTPS avatar_url is separate from the reserved avatar_key. Phase 5 reuses the cover workflow for optional episode artwork.
 
-The private artwork_cleanup ledger tracks a new upload until attachment, or a replaced cover until deletion succeeds. The application removes the new pending key and adds the old one in the same transaction as the podcast edit. Upload throttling uses an atomic per-creator minute window. The limit is ten cover attempts per creator per clock minute. A key reserved before an upload becomes eligible for cleanup after an hour if the process exits before attachment. No episodes or listening data are required.
+The private artwork_cleanup ledger tracks a new upload until attachment, or a replaced cover until deletion succeeds. The application removes the new pending key and adds the old one in the same transaction as the podcast edit. Upload throttling uses an atomic per-creator minute window. The limit is ten cover attempts per creator per clock minute. A key reserved before an upload becomes eligible for cleanup after an hour if the process exits before attachment. No listening data is required.
 
 - Generated UUIDs use text columns matching the authentication identifier type. PostgreSQL generates creator and category IDs. Podcast URLs include the generated podcast ID, with a short ASCII title prefix or `podcast` for Mon-only titles. Edits keep the slug.
 - All shows start in draft with language `mnw`. Publishing locks the owned podcast and checks the description, stored cover and at least one active category. Updating a published show keeps those rules. Unpublish returns to draft. Archive hides a draft or published show, and restore returns it to draft. Status checks enforce the matching publication and archive timestamps.
 - Cover key and byte count must appear together. The app stores a static WebP file of at most 5 MiB. Only the generated key and byte count enter PostgreSQL. Ownership, publication date, category membership and pending cleanup have dedicated indexes.
 - Twelve categories are seeded with unique slugs and names using `ON CONFLICT DO NOTHING`. Active category IDs are locked and checked when replacing assignments. The composite primary key prevents duplicate assignments.
 
+## Episode and audio schema
+
+Migration 0005 links each episode to a single podcast. Ownership follows the podcast's creator and verified account. A per-podcast unique slug and text primary key identify the episode. Episode and season numbers are optional positive integers. An optional artwork key uses the existing cover lifecycle. An absent key inherits the show cover.
+
+The episode holds the current verified audio key, byte count, MIME type, duration, bitrate, sample rate and channel count. Publication state and upload state are independent. Only a draft with ready audio, a description and a published parent can be published. A parent visibility change hides its children without rewriting them. Archive is reversible to draft.
+
+Each episode can have many audio_uploads over time with at most one active attempt. A server-generated attempt ID identifies an expiring staging key and a separate immutable delivery key. A failed replacement keeps the previously verified key and metadata. The upload ledger tracks cleanup of abandoned staging files and unreferenced delivery files. Binary media stays in private object storage.
+
+- Episode statuses are draft, published and archived. Audio states are pending, uploaded, validating, ready and failed. A new attempt blocks publication during a replacement. The prior validated metadata remains on the row until a successful swap. A failed replacement restores ready for that prior object. A failed initial attempt leaves the episode in draft with failed audio.
+- Publication and archive timestamps match the corresponding states. The seven audio columns must be present together or all absent. The status constraints require ready audio for a published episode. The service also checks the parent under a shared lock and verifies the delivery object with HEAD.
+- Episode indexes support scoped creation order, per-podcast publication order and the recent public feed. The upload table has unique staging and delivery keys, a partial unique index on active attempts per episode, an attempt history index and a staging expiry index. Completion and cleanup lock the episode before changing upload state. Terminal attempts retain their IDs for idempotency and track cleanup with staged_removed and delivery_removed.
+
 ## Relationship diagram
 
-Identity, creator, show and category relationships are implemented. Episode and community relationships guide later feature migrations.
+Identity, creator, show, category, episode and upload relationships are implemented. Community relationships guide later feature migrations.
 
 ```mermaid
 erDiagram
@@ -39,6 +51,7 @@ erDiagram
     USER ||--o| CREATORS : becomes
     CREATORS ||--o{ PODCASTS : owns
     PODCASTS ||--o{ EPISODES : contains
+    EPISODES ||--o{ AUDIO_UPLOADS : tracks
     PODCASTS ||--o{ PODCAST_CATEGORIES : categorized
     CATEGORIES ||--o{ PODCAST_CATEGORIES : groups
     USER ||--o{ PODCAST_FOLLOWS : follows

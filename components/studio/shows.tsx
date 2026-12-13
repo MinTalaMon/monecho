@@ -17,6 +17,8 @@ export function StudioShows({ shows, detail = false }: { shows: Podcast[]; detai
         {detail && <p className="my-4 whitespace-pre-wrap">{show.description || "Add a description before publishing."}</p>}
         <div className="actions">
           {show.status !== "archived" && <Link className="pill outline-button" href={href + "/edit"}>Edit</Link>}
+          <Link className="pill outline-button" href={href + "/episodes"}>Episodes</Link>
+          {detail && show.status !== "archived" && <Link className="pill outline-button" href={href + "/episodes/create"}>Create episode</Link>}
           <StatusActions id={show.id} status={show.status}/>
           {show.status === "published" && <Link className="underline" href={`/podcasts/${show.slug}`}>View public page</Link>}
         </div>

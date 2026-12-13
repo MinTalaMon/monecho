@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { profileSchema } from "./profile";
+import { profileSchema } from "./profile.ts";
 
 export const creatorSchema = profileSchema.pick({ displayName: true, biography: true, avatarUrl: true }).extend({
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{2,31}$/,
@@ -24,6 +24,4 @@ export type Status = "draft" | "published" | "archived";
 export const maxArtwork = 5 * 1024 * 1024;
 export const artworkTypes = ["image/jpeg", "image/png", "image/webp"];
 
-export class InputError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
-}
+export { InputError } from "../input-error.ts";

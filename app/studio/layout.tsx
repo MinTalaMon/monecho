@@ -5,6 +5,7 @@ export default async function StudioLayout({ children }: { children: React.React
   await requireUser("creator");
   return <><nav aria-label="Studio" className="filters">
     <Link href="/studio">Dashboard</Link><Link href="/studio/podcasts">My podcasts</Link>
+    <Link href="/studio/episodes">Episodes</Link>
     <Link href="/studio/podcasts/create">Create podcast</Link><Link href="/studio/profile">Creator profile</Link>
   </nav>{children}</>;
 }

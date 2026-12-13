@@ -101,7 +101,7 @@ export function AppHeader({ viewer, theme }: { viewer: Viewer; theme: Theme }) {
   return <header className="app-header">
     <Brand/>
     <Form key={path} action="/search" className="header-search" role="search">
-      <Search size={19}/><input type="search" name="q" aria-label="Search catalog" placeholder="Search podcasts and creators…" maxLength={100}/>
+      <Search size={19}/><input type="search" name="q" aria-label="Search catalog" placeholder="Search podcasts, episodes and creators…" maxLength={100}/>
     </Form>
     <div className="tools">
       <ThemeSwitcher initial={theme}/>

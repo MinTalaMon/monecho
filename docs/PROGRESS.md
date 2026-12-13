@@ -1,5 +1,28 @@
 # MonEcho development progress
 
+## Phase 5 — Episode management and audio uploads
+
+December 13, 2026. Added server-authorized episode drafts, editing, validation, publication, archive and restore for each creator's own podcasts. Studio includes real counts, drafts needing validation, recently updated items, search, filters, date sorting and pagination. Public lists use published episodes with ready audio and a published parent. Native page-local previews leave the persistent player, queues and history for Phase 6.
+
+### Files and database effects
+
+- Added `database/migrations/0005_episodes.sql` with episodes, audio_uploads, constraints and indexes. The ERD and ownership relationship were documented before migration. Two local `npm run db:migrate` runs applied 0005 once and confirmed an up-to-date ledger. Read-only checks found five migrations, 12 categories, zero episodes and zero upload attempts in monecho. Test data stayed on disposable PostgreSQL 18 clusters.
+- Added pages under `app/studio/episodes` and `app/studio/podcasts/[id]/episodes` for all episodes, per-podcast lists, creation, owner preview and editing. Updated the Studio dashboard, layout, podcast shortcuts, homepage, Explore, search, podcast and public episode routes. Adjusted `app/globals.css`, catalog pagination, search input and navigation.
+- Added `components/episodes/{actions,form,list,manage,preview}.tsx` for EpisodeActions, EpisodeForm, EpisodeList, EpisodeInfo, StudioEpisodes, ManageEpisodes and AudioPreview. The form supports Mon text, optional artwork, file information, browser transfer progress, cancellation and unsaved-change warnings.
+- Added `app/api/episodes` handlers for create, edit, publication and upload actions, artwork and playback. Added `lib/{episodes,episode-management,episode-media,episode-request,audio-probe,audio-storage,audio-uploads,input-error,media-cleanup}.ts` and `scripts/cleanup.ts`. Updated shared storage, artwork, multipart parsing and podcast validation. Updated package manifests, .gitignore, .env.example, AGENTS, DESIGN_SYSTEM, README, ARCHITECTURE, DATABASE, ROADMAP and PROGRESS.
+- Tests added in `tests/mp3.ts`, `tests/unit/audio.test.ts`, `tests/integration/episodes.ts` and `tests/e2e/episode-journey.ts`. Updated the integration podcast helper, Studio journey and Playwright-only loopback storage server.
+
+### Runtime and verification
+
+- Passed `npm run lint`, `npm run typecheck`, `npm test` (22 tests), `npm run build` (24 generated entries), `npm run test:db` (one integration scenario) and `npm run test:e2e` (nine Edge tests). The browser cancelled a transfer, retried it and verified the saved episode. A repeated create-only PUT returned HTTP 412. The range check returned HTTP 206, audio/mpeg and exactly bytes 208–415. The native player advanced beyond a seek to six seconds.
+- Installed `@aws-sdk/s3-request-presigner@3.1189.0` to match the existing SDK. Verified the Windows archive checksum against WinGet and extracted only FFprobe 9.0.2 to ignored `.tools/ffprobe.exe`. No transcoding or extra infrastructure. `npm audit` reported zero known vulnerabilities.
+- A silent 83,200-byte MP3 fixture decoded to 400 frames, 44.1 kHz, mono, 64 kbps and ten seconds rounded. Invalid media, size mismatches, unavailable FFprobe, forged readiness, expired attempts, foreign ownership and invalid status changes are rejected. Artwork falls back to the podcast cover. Only an unpublished episode can replace audio. Failed replacements retain the previous verified audio.
+- Browser checks run against the production build with real PostgreSQL, local mail capture and an in-memory HTTP object store. They exercise direct browser uploads, replay protection, replacement, guest visibility, owner preview, public playback, byte ranges, seeking, filtering, counts and parent visibility. Layout checks cover 375, 768, 1024 and 1440 px.
+
+### Configuration and handoff
+
+See [audio setup and manual verification](../README.md#audio-setup). The private bucket uses incoming, audio and covers prefixes. Signed uploads last ten minutes. Playback redirects last five minutes, and copies already downloaded can persist. New requests recheck access. Run `npm run media:cleanup` periodically. The working environment lacks R2 credentials, so the command stopped at its configuration check without changing storage. Live R2 operations, CORS and external inbox delivery remain unverified. No local secrets were changed. Phase 6 requires explicit instruction.
+
 ## Phase 4 — Podcast management
 
 December 12, 2026. Implemented creator enrollment and profile editing on existing verified accounts. Added Creator Studio and connected public discovery to PostgreSQL. The studio reports actual show counts and allows search, status filters, update sorting and pagination. Published shows display an empty episode section. No episode, streaming, community or analytics work has started.

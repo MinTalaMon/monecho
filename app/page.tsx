@@ -1,3 +1,5 @@
+import { publishedEpisodes } from "@/lib/episodes";
+import { EpisodeList } from "@/components/episodes/list";
 import Image from "next/image";
 import Link from "next/link";
 import { categories, publicCreators, publishedShows } from "@/lib/catalog";
@@ -6,8 +8,8 @@ import { CategoryCards, CreatorCards, PodcastGrid, SectionHeader } from "@/compo
 
 export default async function Home() {
   const configured = Boolean(process.env.DATABASE_URL);
-  const [shows, people, topics] = configured
-    ? await Promise.all([publishedShows(), publicCreators(), categories()]) : [[], [], []];
+  const [shows, people, topics, episodes] = configured
+    ? await Promise.all([publishedShows(), publicCreators(), categories(), publishedEpisodes()]) : [[], [], [], []];
   return <>
     <h1 className="sr-only">The Voice of Mon People</h1>
     {shows.length ? <FeaturedPodcast shows={shows.slice(0, 3)}/> :
@@ -22,6 +24,8 @@ export default async function Home() {
     <SectionHeader title="Recently published" href="/explore"/>
     {shows.length ? <PodcastGrid shows={shows.slice(0, 5)}/> :
       <p className="muted">{configured ? "No podcasts have been published yet." : "The catalog is currently unavailable."}</p>}
+    <SectionHeader title="Latest episodes" href="/search?tab=episodes"/>
+    {episodes.length ? <EpisodeList items={episodes.slice(0,5)}/> : <p className="muted">No published episodes yet.</p>}
     {topics.length > 0 && <><SectionHeader title="Browse categories" href="/categories"/><CategoryCards items={topics.slice(0, 6)}/></>}
     {people.length > 0 && <><SectionHeader title="Creators" href="/search?tab=creators"/><CreatorCards items={people.slice(0, 6)}/></>}
   </>;

@@ -2,7 +2,7 @@
 
 **The Voice of Mon People**
 
-MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio, private cover storage, verified email/password accounts, private profiles, role-protected pages, a database readiness endpoint and SQL migrations.
+MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio, private artwork and MP3 storage, native episode previews, verified email/password accounts, private profiles, role-protected pages, a database readiness endpoint and SQL migrations.
 
 ## Run locally
 
@@ -19,13 +19,13 @@ Open [the local app](http://localhost:3000). To serve the production build local
 
 ## Try the catalog and Creator Studio
 
-1. Visit [Explore](http://localhost:3000/explore), choose a category, switch themes and try a Mon search such as `ဘာသာမန်`. A new database shows empty collections. The player is an inactive preview.
+1. Visit [Explore](http://localhost:3000/explore), choose a category, switch themes and try a Mon search such as `ဘာသာမန်`. A new database shows empty collections. Published episodes have native audio controls. The fixed player remains an inactive preview.
 2. Sign in with a verified account. Open **Become a creator** from your profile, choose a unique creator username, and save. Edit the biography or optional public HTTPS image URL in **Studio → Creator profile**. Listener access stays available.
 3. Create a show at `/studio/podcasts/create`. Enter a Mon title, select multiple categories and save a draft. Check the totals in `/studio`, then search, filter and edit at `/studio/podcasts`. Incomplete drafts stay private. The podcast URL is generated automatically and remains stable across title edits.
-4. With storage configured, add a description, at least one active category and a square cover. Save, publish and open **View public page** in a private window. Check the creator, category, homepage, Explore, search and empty episode section. Replace the cover and check the new image.
+4. With storage configured, add a description, at least one active category and a square cover. Save, publish and open **View public page** in a private window. Check the creator, category, homepage, Explore, search and episode section. Replace the cover and check the new image.
 5. Unpublish or archive, confirm, then reload the public page and image in the private window. Both should return 404. Restore returns the show to draft. Verify another creator cannot open the owner's Studio edit URL.
 
-## Private Cloudflare R2 covers
+## Private Cloudflare R2 storage
 
 Create a private R2 bucket in the default jurisdiction. Keep the public development URL and custom domains disabled. Create an R2 API token with **Object Read & Write** scoped to this bucket. Set the following server-only values in `.env.local` and restart Next.js.
 
@@ -37,9 +37,38 @@ Create a private R2 bucket in the default jurisdiction. Keep the public developm
 | `R2_BUCKET_NAME` | Exact private bucket name |
 | `R2_PUBLIC_URL` | Leave empty. Reserved for future use. |
 
-Use the exact browser origin configured in `BETTER_AUTH_URL`. The browser sends multipart data only to MonEcho. No bucket CORS configuration is needed. Progress measures the transfer to Next.js. The server then validates and re-encodes a static JPEG, PNG or WebP (square, 300–4096 px, maximum 5 MiB, ideally 1400 × 1400) and stores a unique WebP. Only the owner or visitors to published shows can retrieve it through `/api/artwork/[id]`. When storage is unconfigured, save drafts without covers. Publication needs a validated cover.
+Use the exact browser origin configured in `BETTER_AUTH_URL`. The browser sends artwork and metadata to MonEcho. Audio uploads go directly to R2 and need the CORS policy below. Artwork progress measures the transfer to Next.js. Audio progress measures the transfer to R2. The server then validates and re-encodes a static JPEG, PNG or WebP (square, 300–4096 px, maximum 5 MiB, ideally 1400 × 1400) and stores a unique WebP. Only the owner or visitors to published shows can retrieve it through `/api/artwork/[id]`. When storage is unconfigured, save drafts without covers. Publication needs a validated cover.
 
 See the [Cloudflare R2 AWS SDK v3 example](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/), [Sharp input limits](https://sharp.pixelplumbing.com/api-constructor/) and [Sharp output options](https://sharp.pixelplumbing.com/api-output/).
+
+### Audio setup
+
+1. Use the same private default-jurisdiction bucket for `incoming/`, `audio/` and `covers/`. Keep public bucket access off. Give the server token permission to read, write and remove objects. Set the bucket CORS policy below, replacing the loopback origin with your exact `BETTER_AUTH_URL` origin when needed. Never put secret keys in browser settings.
+2. Set `MAX_AUDIO_FILE_SIZE_MB=100` (MiB, integer from 1 to 1024). The default is 100. Leave `FFPROBE_PATH` blank for the local Windows `.tools/ffprobe.exe` or the system PATH. To override, set it to the absolute path of a trusted executable, without arguments. Restart Next.js after changes.
+3. Install FFprobe from a trusted [FFmpeg distribution](https://ffmpeg.org/download.html). On Windows, extract `bin/ffprobe.exe` from the checksum-verified Gyan essentials archive to the project's ignored `.tools` directory. Run `.\.tools\ffprobe.exe -version` in PowerShell. On other systems, check `ffprobe -version`. Version 9.0.2 was tested locally. The app never transcodes audio.
+4. Use a Node.js host with permission to launch FFprobe, private writable temporary disk, outbound HTTPS and enough time for a bounded download, validation and conditional storage copy. Budget disk for two simultaneous files per process. Keep FFprobe patched and use a low-privilege runtime. Without FFprobe the server refuses validation.
+
+```json
+[
+  {
+    "AllowedOrigins": ["http://localhost:3000"],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["Content-Type", "Range", "If-None-Match"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
+    "MaxAgeSeconds": 300
+  }
+]
+```
+
+See [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/), [presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), [S3 operation support](https://developers.cloudflare.com/r2/api/s3/api/) and [FFprobe options](https://ffmpeg.org/ffprobe.html).
+
+### Try episode management
+
+1. Open a podcast in Studio, choose **Episodes → Create episode**, enter a Mon title, description and optional numbers. Save a draft with no uploads to verify the podcast artwork fallback.
+2. Edit the draft and choose a static square image and an MP3 with one audio stream. 64 kbps is recommended for speech. Embedded images or video streams are rejected. Save and check the browser Network panel for an OPTIONS preflight and a direct PUT to the R2 host. Keep signed URLs private. Cancel during a longer transfer and retry.
+3. Check the preview duration and seek in the native control. Try an invalid MP3 replacement. The previous verified audio stays attached. Publish the parent podcast, then publish the episode. Check the homepage, Explore, search, the podcast sort controls and the episode in a signed-out window. Seeking should support a 206 response with an audio/mpeg body.
+4. Unpublish the episode before replacing audio. Try archive and restore, then hide the parent podcast. Check fresh guest requests to the detail, artwork and playback routes. Previously issued playback URLs remain usable for up to five minutes. Bytes a listener already downloaded cannot be revoked.
+5. Run `npm run media:cleanup` periodically with the same database and bucket credentials. It expires stale attempts after a five-minute grace period, removes unreferenced delivery objects, and removes staging objects one hour after the upload URL expires. Each run checks up to 100 of each audio category and four due artwork keys. Repeat for a backlog or after a storage failure. A bucket lifecycle rule scoped only to `incoming/` can also expire old staging files after one day.
 
 ## Connect the pgAdmin-managed database
 
@@ -51,7 +80,7 @@ See the [Cloudflare R2 AWS SDK v3 example](https://developers.cloudflare.com/r2/
    DATABASE_URL=postgresql://ROLE:ENCODED_PASSWORD@127.0.0.1:5432/monecho
    ```
 
-4. Run `npm run db:migrate`. On a fresh database this applies the ledger, Better Auth schema, profiles and podcast management migrations. Run it again to confirm `Database is up to date.` In pgAdmin, refresh **Schemas → public → Tables** and inspect `schema_migrations`.
+4. Run `npm run db:migrate`. On a fresh database this applies the ledger, Better Auth schema, profiles, podcast and episode migrations. Run it again to confirm `Database is up to date.` In pgAdmin, refresh **Schemas → public → Tables** and inspect `schema_migrations`.
 5. Restart the app and open [the database health endpoint](http://localhost:3000/api/health/db). A successful query returns HTTP 200 and `{"database":"available"}`. Missing configuration, authentication failure or an unreachable database returns HTTP 503 and `{"database":"unavailable"}`. Both responses use `Cache-Control: no-store`.
 
 Keep the real URL in the ignored `.env.local` or in a server environment variable. The application initializes its pool on first use. Migrations run explicitly and are independent of build and startup.
@@ -81,15 +110,15 @@ With email credentials missing, email-producing requests return HTTP 503. Regist
 | --- | --- |
 | `npm run lint` | Next.js and TypeScript ESLint rules |
 | `npm run typecheck` | Generated route types and strict TypeScript |
-| `npm test` | Connection URL validation, health route contract profile validation and image decoding |
+| `npm test` | Connection URL validation, health route contract, profile validation, image decoding and real FFprobe validation |
 | `npm run test:db` | Concurrent migrations, repeat runs, health, ownership, pagination, category validation and upload limits against a fresh test database |
 | `npm run build` | Production compilation and static rendering |
-| `npm run test:e2e` | Responsive discovery, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and the account and podcast lifecycle with a dedicated database |
+| `npm run test:e2e` | Responsive discovery, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and the account, podcast and episode lifecycle with a dedicated database |
 | `npm audit` | Published dependency advisories |
 
-For the database integration test, point the process variable `TEST_DATABASE_URL` at a **fresh, dedicated test database**. The test applies the migration ledger and leaves it in place. The test does not read this variable from `.env.local`.
+Ensure FFprobe is discoverable before running unit and browser tests. Vitest reads the process environment, so export `FFPROBE_PATH` there if the binary is outside PATH and `.tools`. For the database integration test, point the process variable `TEST_DATABASE_URL` at a **fresh, dedicated test database**. The test applies the migration ledger and leaves it in place. The test does not read this variable from `.env.local`.
 
-Build before the browser suite. Use `npx playwright install chromium` once, or select installed Edge in PowerShell with `$env:PLAYWRIGHT_CHANNEL = "msedge"`. For the full run, use the same dedicated test database after `npm run test:db`. Playwright starts a production server on loopback port 3179 and the account test receives the Resend SDK's HTTP messages on loopback port 3180. The suites create test accounts, creators and shows. Only the Playwright server preloads an in-memory S3 adapter. No real R2 or mail credentials are used. Use a fresh test database per full run so rate-limit state is isolated. Without TEST_DATABASE_URL only the shell, theme, health and guest checks run.
+Build before the browser suite. Use `npx playwright install chromium` once, or select installed Edge in PowerShell with `$env:PLAYWRIGHT_CHANNEL = "msedge"`. For the full run, use the same dedicated test database after `npm run test:db`. Playwright starts a production server on loopback port 3179 and the account test receives the Resend SDK's HTTP messages on loopback port 3180. The local S3 transport on port 3181 supports presigned SDK requests, direct browser PUTs and byte ranges. The suites create test accounts, creators and shows. Only the Playwright server preloads an in-memory S3 adapter. No real R2 or mail credentials are used. Use a fresh test database per full run so rate-limit state is isolated. Without TEST_DATABASE_URL only the shell, theme, health and guest checks run.
 
 ## Project references
 

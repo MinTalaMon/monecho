@@ -43,7 +43,7 @@ export function Pagination({ page, more, query }: { page: number; more: boolean;
   if (page === 1 && !more) return null;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (typeof value === "string" && ["q", "category", "tab", "sort", "status"].includes(key)) params.set(key, value);
+    if (typeof value === "string" && ["q", "category", "tab", "sort", "status", "podcast"].includes(key)) params.set(key, value);
   }
   function href(number: number) {
     params.set("page", String(number));

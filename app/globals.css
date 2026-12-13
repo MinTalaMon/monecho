@@ -258,3 +258,6 @@ body:has(.expanded[open]) { overflow: hidden; }
   .show-card img { transition: transform 160ms ease; }
   .show-card:hover img { transform: translateY(-3px); }
 }
+.episode-row :lang(mnw), .studio-list :lang(mnw) { line-height: 1.9; letter-spacing: normal; }
+.studio-form fieldset > *, .details audio, .studio-form progress { min-width: 0; max-width: 100%; }
+.studio-form progress { accent-color: var(--primary); }

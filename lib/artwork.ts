@@ -1,7 +1,7 @@
 import sharp from "sharp";
-import { getPool } from "./db";
-import { artworkTypes, InputError, maxArtwork } from "./validations/podcast";
-import { artworkConfigured, putCover, removeCover } from "./storage";
+import { getPool } from "./db.ts";
+import { artworkTypes, InputError, maxArtwork } from "./validations/podcast.ts";
+import { artworkConfigured, putCover, removeObject } from "./storage.ts";
 
 export async function decodeCover(file: File) {
   if (!file.size || file.size > maxArtwork) throw new InputError("Choose a nonempty cover up to 5 MB.", 413);
@@ -51,10 +51,11 @@ export async function cleanCovers(failedKey?: string) {
       UPDATE artwork_cleanup SET retry_at = '-infinity' WHERE object_key IN (
       SELECT object_key FROM artwork_cleanup a WHERE (retry_at <= now() OR object_key = $1)
         AND NOT EXISTS (SELECT 1 FROM podcasts WHERE cover_image_key = a.object_key)
+        AND NOT EXISTS (SELECT 1 FROM episodes WHERE artwork_object_key = a.object_key)
       ORDER BY (object_key = $1) DESC, retry_at LIMIT 4 FOR UPDATE SKIP LOCKED)
       RETURNING object_key`, [failedKey ?? null]);
     await Promise.all(rows.map(async ({ object_key }) => {
-      await removeCover(object_key);
+      await removeObject(object_key);
       await pool.query("DELETE FROM artwork_cleanup WHERE object_key = $1", [object_key]);
     }));
   } catch { console.warn("Cover cleanup deferred."); }

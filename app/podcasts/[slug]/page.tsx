@@ -1,14 +1,20 @@
+import { publishedEpisodes } from "@/lib/episodes";
+import { EpisodeList } from "@/components/episodes/list";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { publishedShows } from "@/lib/catalog";
+import { pageNumber, publishedShows } from "@/lib/catalog";
 import { ShareButton } from "@/components/catalog/share";
-import { SectionHeader } from "@/components/catalog/cards";
+import { Pagination, SectionHeader } from "@/components/catalog/cards";
 
 export default async function PodcastPage(props: PageProps<"/podcasts/[slug]">) {
   const { slug } = await props.params;
   const [show] = await publishedShows({ slug });
   if (!show?.art) notFound();
+  const query = await props.searchParams;
+  const page = pageNumber(query.page);
+  const oldest = query.sort === "oldest";
+  const items = await publishedEpisodes({ podcast:show.id, page, sort:oldest ? "oldest" : "newest" });
   return <>
     <section className="details">
       <Image src={show.art} alt={show.title + " cover"} width={300} height={300} unoptimized priority/>
@@ -21,6 +27,12 @@ export default async function PodcastPage(props: PageProps<"/podcasts/[slug]">) 
         <div className="actions"><ShareButton/></div>
       </div>
     </section>
-    <SectionHeader title="Episodes"/><p className="muted">No episodes have been published yet.</p>
+    <SectionHeader title="Episodes"/>
+    <nav className="filters" aria-label="Episode order">
+      <Link href="?sort=newest" aria-current={!oldest ? "page" : undefined}>Newest</Link>
+      <Link href="?sort=oldest" aria-current={oldest ? "page" : undefined}>Oldest</Link>
+    </nav>
+    {items.length ? <EpisodeList items={items.slice(0,10)}/> : <p className="muted">No episodes have been published yet.</p>}
+    <Pagination page={page} query={query} more={items.length > 10}/>
   </>;
 }

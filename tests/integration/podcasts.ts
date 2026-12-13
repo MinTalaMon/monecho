@@ -4,6 +4,7 @@ import { expect } from "vitest";
 import { categories, ownedShows, publishedShows } from "../../lib/catalog";
 import { changeStatus, saveCreator, saveShow } from "../../lib/manage";
 import { claimUpload } from "../../lib/artwork";
+import { checkEpisodeTransactions } from "./episodes";
 
 export async function checkPodcastTransactions(client: pg.Client) {
   expect(await categories()).toHaveLength(12);
@@ -34,4 +35,5 @@ export async function checkPodcastTransactions(client: pg.Client) {
   await client.query("UPDATE creators SET upload_window=date_trunc('minute',now()), upload_count=10 WHERE user_id=$1", [owner]);
   await expect(claimUpload(owner)).rejects.toMatchObject({ status: 429 });
   await claimUpload(other);
+  await checkEpisodeTransactions(client, owner, other, show);
 }

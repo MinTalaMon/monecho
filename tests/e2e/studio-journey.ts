@@ -1,3 +1,4 @@
+import { exerciseEpisodes } from "./episode-journey";
 import { expect, type Page, type APIRequestContext } from "@playwright/test";
 import type pg from "pg";
 import { randomUUID } from "node:crypto";
@@ -98,22 +99,25 @@ export async function exerciseStudio(page: Page, guest: APIRequestContext, db: p
   await expect(main).toContainText("Mon oral history");
   await expect(main).not.toContainText("Draft two");
   await page.goto("/studio");
-  await expect(page.locator(".studio-counts strong")).toHaveText(["2","1","1","0"]);
+  await expect(page.locator(".studio-counts:not(.episode-counts) strong")).toHaveText(["2","1","1","0"]);
   await checkLayout();
   for (const url of ["/", "/explore", "/categories/mon-culture", "/search?q=" + encodeURIComponent("ဘာသာမန်")]) {
     await page.goto(url);
     await expect(page.locator(".show-card").first()).toContainText("ဘာသာမန်");
   }
+  const checkHidden = await exerciseEpisodes(page,guest,db,show.id,publicPath,foreignId);
   await page.goto(path);
   page.once("dialog", alert => alert.accept());
   await button("Unpublish").click();
   await expect(button("Publish")).toBeVisible();
+  await checkHidden();
   expect((await guest.get(publicPath)).status()).toBe(404);
   await button("Publish").click();
   await expect(button("Unpublish")).toBeVisible();
   page.once("dialog", alert => alert.accept());
   await button("Archive").click();
   await expect(button("Restore")).toBeVisible();
+  await checkHidden();
   expect((await guest.get(publicPath)).status()).toBe(404);
   expect((await guest.get(art)).status()).toBe(404);
   await button("Restore").click();

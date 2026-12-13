@@ -25,7 +25,7 @@ export function SearchInput({ query, tab }: { query: string; tab: string }) {
     <Form role="search" className="query-box" action="/search">
       <button aria-label="Submit search"><Search size={21}/></button>
       <input type="hidden" name="tab" value={tab}/>
-      <input key={query} name="q" defaultValue={query} maxLength={100} placeholder="Search podcasts and creators…" aria-label="Search shows and creators"/>
+      <input key={query} name="q" defaultValue={query} maxLength={100} placeholder="Search podcasts, episodes and creators…" aria-label="Search shows and creators"/>
       <Link href="/search" aria-label="Clear search"><X size={20}/></Link>
     </Form>
     {!query && recent.length > 0 && <>
