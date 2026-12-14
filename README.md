@@ -2,7 +2,7 @@
 
 **The Voice of Mon People**
 
-MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio, private artwork and MP3 storage, native episode previews, verified email/password accounts, private profiles, role-protected pages, a database readiness endpoint and SQL migrations.
+MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio, private artwork and MP3 storage, a persistent podcast player with private listening history, verified email/password accounts, private profiles, role-protected pages, a database readiness endpoint and SQL migrations.
 
 ## Run locally
 
@@ -19,11 +19,21 @@ Open [the local app](http://localhost:3000). To serve the production build local
 
 ## Try the catalog and Creator Studio
 
-1. Visit [Explore](http://localhost:3000/explore), choose a category, switch themes and try a Mon search such as `ဘာသာမန်`. A new database shows empty collections. Published episodes have native audio controls. The fixed player remains an inactive preview.
+1. Visit [Explore](http://localhost:3000/explore), choose a category, switch themes and try a Mon search such as `ဘာသာမန်`. A new database shows empty collections. Play a published episode to activate the shared player.
 2. Sign in with a verified account. Open **Become a creator** from your profile, choose a unique creator username, and save. Edit the biography or optional public HTTPS image URL in **Studio → Creator profile**. Listener access stays available.
 3. Create a show at `/studio/podcasts/create`. Enter a Mon title, select multiple categories and save a draft. Check the totals in `/studio`, then search, filter and edit at `/studio/podcasts`. Incomplete drafts stay private. The podcast URL is generated automatically and remains stable across title edits.
 4. With storage configured, add a description, at least one active category and a square cover. Save, publish and open **View public page** in a private window. Check the creator, category, homepage, Explore, search and episode section. Replace the cover and check the new image.
 5. Unpublish or archive, confirm, then reload the public page and image in the private window. Both should return 404. Restore returns the show to draft. Verify another creator cannot open the owner's Studio edit URL.
+
+## Try search and discovery
+
+Run `npm run db:migrate` on UTF-8 PostgreSQL and start `npm run dev`. No search extension or external service is required. The optional server setting `SEARCH_PAGE_SIZE` accepts 1–50 and defaults to 20.
+
+1. Open [Search](http://localhost:3000/search) and type `Mon Cult`. Wait for suggestions. Use arrows and Enter to open Mon Culture, or Escape to dismiss. Search `ဘာသာမန်` or a mixed phrase from a published title. Marks and literal punctuation are preserved. New databases contain categories but no shows.
+2. Switch tabs, select a category and sort, then Apply. Copy the URL or use Back. Clear the query, repeat a recent term and remove individual entries or clear the list. Recent searches stay in this browser profile.
+3. Open [Explore](http://localhost:3000/explore) and [Categories](http://localhost:3000/categories). Check descriptions and counts, filter shows, sort episodes and queue or play one. Move to another page and verify playback continues. Unpublish the parent in Studio and refresh the guest view. Its shows, episodes and suggestions should disappear.
+4. To check an editorial selection use the [administrator procedure](docs/DATABASE.md#editorial-maintenance). Two different signed-in accounts with positive saved positions in the last seven days can qualify a show for trending. Home recommends additional published shows in recently heard categories when available. The [architecture](docs/ARCHITECTURE.md#discovery) describes eligibility and privacy.
+5. For repeatable test data use a fresh dedicated TEST_DATABASE_URL as described under Verification. Set `$env:MEASURE_DISCOVERY="1"` and run `npm run test:db -- --reporter=verbose --silent=false` to include the SQL performance sample. The measurement transaction rolls back. The integration suite otherwise retains its test records for Playwright. Never point it at the application database.
 
 ## Private Cloudflare R2 storage
 
@@ -70,6 +80,19 @@ See [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/), [presigned UR
 4. Unpublish the episode before replacing audio. Try archive and restore, then hide the parent podcast. Check fresh guest requests to the detail, artwork and playback routes. Previously issued playback URLs remain usable for up to five minutes. Bytes a listener already downloaded cannot be revoked.
 5. Run `npm run media:cleanup` periodically with the same database and bucket credentials. It expires stale attempts after a five-minute grace period, removes unreferenced delivery objects, and removes staging objects one hour after the upload URL expires. Each run checks up to 100 of each audio category and four due artwork keys. Repeat for a backlog or after a storage failure. A bucket lifecycle rule scoped only to `incoming/` can also expire old staging files after one day.
 
+## Try the global player
+
+Run `npm run db:migrate` and `npm run dev`. Use a published podcast with at least two validated episodes. The working database is never seeded with listening history. Follow [audio setup](#audio-setup) for a private bucket, FFprobe and browser origins.
+
+1. Start an episode from Explore, a podcast or episode detail. Navigate with the in-app links while it plays. The dock and selected episode persist. On a phone the mini player is above the navigation bar. Expand it for seeking, speed, timer and queue controls.
+2. Skip back 15 seconds, forward 30, seek, adjust speed, mute and change volume. Use device volume if the browser locks it. Add an episode to the queue, choose Play next on another and try moving and removing upcoming episodes. Clear queue keeps the selected item. End of episode sleep stops automatic advance. Timed sleep checks the absolute deadline after the browser resumes.
+3. Pause before 95 percent, then reload. The queue and preferences should return silently. Select Resume from Continue listening. Restart begins at zero. Natural completion or reaching the threshold offers Replay. Change `saveInterval` and `completionRatio` in `lib/listening.ts` to tune the defaults. Completion here is a convenience for the listener.
+4. Guests can continue from local history in the same browser. Signed-in listeners can open [Listening History](http://localhost:3000/library/history), resume in another browser, remove individual records or confirm a full clear. Queue IDs stay local to the account and browser. Guest progress and queue length are each limited to 50 episodes. Clearing site data removes local preferences, queues and guest history.
+5. Verify range responses and seek again after five minutes. A failed media request triggers a bounded retry through the authorized URL. If service remains unavailable, reconnect and press Retry playback. Already issued signed addresses can outlive a visibility change by up to five minutes. Never share or log these URLs. No listener audio is proxied by the app.
+6. On physical devices, test headset controls, lock-screen actions, an interrupted connection, background throttling and a return from sleep. Browser and OS support varies. Background playback and a precise wake-up time while a page is suspended cannot be guaranteed.
+
+The implementation follows the browser documentation for [play and autoplay restrictions](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play), [volume](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume), [page visibility](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event), [Media Session actions](https://developer.mozilla.org/en-US/docs/Web/API/MediaSession/setActionHandler) and [position state](https://developer.mozilla.org/en-US/docs/Web/API/MediaSession/setPositionState).
+
 ## Connect the pgAdmin-managed database
 
 1. Open your local PostgreSQL server in pgAdmin 4. Check the host and port in the server's connection properties. This machine accepted connections on `127.0.0.1:5432`.
@@ -80,7 +103,7 @@ See [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/), [presigned UR
    DATABASE_URL=postgresql://ROLE:ENCODED_PASSWORD@127.0.0.1:5432/monecho
    ```
 
-4. Run `npm run db:migrate`. On a fresh database this applies the ledger, Better Auth schema, profiles, podcast and episode migrations. Run it again to confirm `Database is up to date.` In pgAdmin, refresh **Schemas → public → Tables** and inspect `schema_migrations`.
+4. Run `npm run db:migrate`. On a fresh database this applies the ledger, Better Auth schema, profiles, podcasts, episodes and listening history. Run it again to confirm `Database is up to date.` In pgAdmin, refresh **Schemas → public → Tables** and inspect `schema_migrations`.
 5. Restart the app and open [the database health endpoint](http://localhost:3000/api/health/db). A successful query returns HTTP 200 and `{"database":"available"}`. Missing configuration, authentication failure or an unreachable database returns HTTP 503 and `{"database":"unavailable"}`. Both responses use `Cache-Control: no-store`.
 
 Keep the real URL in the ignored `.env.local` or in a server environment variable. The application initializes its pool on first use. Migrations run explicitly and are independent of build and startup.
@@ -110,10 +133,10 @@ With email credentials missing, email-producing requests return HTTP 503. Regist
 | --- | --- |
 | `npm run lint` | Next.js and TypeScript ESLint rules |
 | `npm run typecheck` | Generated route types and strict TypeScript |
-| `npm test` | Connection URL validation, health route contract, profile validation, image decoding and real FFprobe validation |
-| `npm run test:db` | Concurrent migrations, repeat runs, health, ownership, pagination, category validation and upload limits against a fresh test database |
+| `npm test` | Connection URL validation, health route contract, profile validation, image decoding, FFprobe, completion rules, search validation and request limits |
+| `npm run test:db` | Concurrent migrations, repeat runs, health, ownership, pagination, history ordering, deletion, privacy, category validation, Mon search, discovery visibility, ranking, recommendations and upload limits against a fresh test database |
 | `npm run build` | Production compilation and static rendering |
-| `npm run test:e2e` | Responsive discovery, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and the account, podcast and episode lifecycle with a dedicated database |
+| `npm run test:e2e` | Responsive discovery, delayed suggestions, recent terms, search playback, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and accounts, podcast management, playback, mobile touch emulation, queue, resume and sleep timers with a dedicated database |
 | `npm audit` | Published dependency advisories |
 
 Ensure FFprobe is discoverable before running unit and browser tests. Vitest reads the process environment, so export `FFPROBE_PATH` there if the binary is outside PATH and `.tools`. For the database integration test, point the process variable `TEST_DATABASE_URL` at a **fresh, dedicated test database**. The test applies the migration ledger and leaves it in place. The test does not read this variable from `.env.local`.

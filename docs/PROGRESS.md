@@ -1,5 +1,61 @@
 # MonEcho development progress
 
+## Phase 7 — Discovery, search and categories
+
+December 14, 2026. Added public PostgreSQL search and suggestions for podcasts, episodes, creators and active categories. Home now uses editorial selections, private recommendations and seven-day activity. Explore and category details share filters, separate podcast and episode pagination, sort options and the existing player. The category listing includes descriptions and public counts. Creator previews include the latest published title. There is no public fixture catalog.
+
+### Files and database effects
+
+- Added `database/migrations/0007_discovery.sql`, `lib/{search,search-options,search-limit,discovery}.ts`, `lib/validations/search.ts`, `app/api/search/suggestions/route.ts` and `components/catalog/browse.tsx`. Updated `lib/catalog.ts`, `lib/episodes.ts` and `.env.example`.
+- Updated the pages for `/`, `/search`, `/explore`, `/categories` and `/categories/[slug]`, plus `app/globals.css`, `components/catalog/{cards,featured,search-input}.tsx` and `components/layout/navigation.tsx`. Added Browse, Result, CategoryCard, CreatorCard and RecentSearches. The existing creator profile uses the updated public service.
+- Added `tests/unit/search.test.ts` and `tests/integration/discovery.ts`. Extended `tests/integration/history.ts` and `tests/e2e/{discovery.spec,episode-journey,player-journey}.ts`. Updated README, DESIGN_SYSTEM, ARCHITECTURE, DATABASE, PROGRESS and ROADMAP. Existing AGENTS instructions still apply.
+- No dependency changes. Two local `npm run db:migrate` runs applied 0007 once. Confirmed UTF8, seven migration records, twelve described active categories and zero podcasts, episodes or history rows in monecho. All sample publication, editorial and listening data stayed in temporary clusters. No production services were contacted for tests.
+
+### Performance measurements
+
+PostgreSQL 18 on loopback, UTF-8 with C locale, using EXPLAIN ANALYZE. A controlled 20,000-title sample included 40 titles containing `ဘာသာမန်`. ILIKE took 30.211 ms. With a pg_trgm GIN index the planner still scanned the table in 29.028 ms. show_trgm produced zero entries for that term and its self-similarity was zero. The mixed `မန် café` query used that index in 0.784 ms. Literal strpos took 4.679 ms for the Mon term and native adjacent-pair GIN with substring verification took 0.851 ms. The application requires no extension. The working database uses a Windows English collation. Token classification and ordering can vary by locale.
+
+The opt-in integration measurement adds 1,000 shows, 10,000 episodes, 2,000 associations and 2,000 recent positions to the test scenario inside a rolled-back transaction. These are SQL execution times after ANALYZE and one warm-up, excluding planning, subsequent card queries, network and rendering. These samples are local observations.
+
+| Query | Three runs in ms | Median in ms |
+| --- | --- | --- |
+| Ranked All for လိက်မန် | 36.143, 33.681, 25.512 | 33.681 |
+| Suggestions for လိက်မန် | 12.617, 11.541, 15.432 | 12.617 |
+| Broad All for မန် | 67.181, 47.489, 70.632 | 67.181 |
+| Seven-day activity | 59.079, 55.119, 53.687 | 55.119 |
+
+Both suggestion indexes appeared in the plan. Broad ranked terms still scan normalized text and count matching IDs. The history sample was almost entirely recent, favoring a scan. Recheck these choices as the data distribution changes. See [search and indexing notes](DATABASE.md#search-normalization-and-indexes) and [manual checks and measurement commands](../README.md#try-search-and-discovery).
+
+### Verification and limitations
+
+- Passed `npm run lint`, `npm run typecheck`, `npm test` (27 tests), `npm run build` (27 generated entries), `npm run test:db` (one integration scenario), `npm run test:e2e` (11 Edge tests) and `git diff --check`. The database suite ran concurrent migrations and checked repeat execution. The production browser run used loopback mail and storage with FFprobe and actual MP3 playback.
+- Tested `ဘာသာမန် Café` against decomposed input with repeated spaces, `လိက်မန် Radio`, the description fragment `သၞာၚ်`, creator names, usernames and category matches. Read-only checks on the actual Windows database also confirmed mixed-language NFC equivalence, pair containment and substring matching. Covered literal wildcard characters, malformed terms, injection-shaped text, ranking, order, page boundaries and duplicate prevention.
+- Verified two-account isolation, activity eligibility and expiry, inactive categories, unpublished parents, featured selections and automatic feature removal. Existing guest guards, ownership checks, verified registration, password recovery, Studio publishing, media validation, Continue Listening and queue tests passed. Playback started from Search, continued through episode detail and Explore and retained one audio element.
+- Verified 375, 768, 1024 and 1440 px layouts, light and dark themes, Mon font rendering, keyboard and touch selection, stale response handling, filter persistence, local history repeat and removal. Fixed duplicate input rendering after navigation by using distinct React keys for the search controls and filters. The same form submits the typed term and active filters together.
+- Real R2 and Resend credentials were unavailable. Physical mobile devices remain untested. Limits are process-wide and local search terms are shared within the browser profile. The empty working catalog needs actual published material before showing content and activity sections. No Phase 8 work was started.
+
+## Phase 6 — Audio streaming and global player
+
+December 13, 2026. Implemented one persistent listener audio element, cross-page playback, a local queue, 0.5×–2× speeds, seeking, mute, volume, sleep timer, Media Session, Continue Listening, private history and resume. The queue and preferences restore without autoplay. Studio previews remain separate and pause listener playback. The public route requires both the podcast and episode to be published with ready audio.
+
+### Files and data
+
+- Added `database/migrations/0006_listening_history.sql` after documenting relationships. Added `lib/listening.ts`, `lib/history.ts`, `lib/history-request.ts`, the collection and episode routes under `app/api/listening-history` and `app/api/episodes/lookup/route.ts`. Updated `lib/catalog.ts`, `lib/episodes.ts`, `lib/episode-media.ts` and the episode playback route.
+- New files in `components/player` are `provider.tsx`, `controller.ts`, `history.ts`, `history-list.tsx`, `buttons.tsx` and `media-session.ts`. Updated `player.tsx`, the root layout, global CSS, home, library, podcast and episode pages. Updated catalog cards, featured podcasts, episode lists and Studio previews. Explore, search, creator and category lists inherit the shared controls.
+- Added `tests/e2e/player-journey.ts`, `tests/integration/history.ts` and `tests/unit/listening.test.ts`. Updated the discovery, episode journey and episode integration tests. Updated AGENTS, DESIGN_SYSTEM, README and the architecture, database, progress and roadmap documents.
+- No new dependencies or credentials. Ran `npm run db:migrate` twice on monecho. The first applied migration 0006 and the second had no pending work. Read-only checks confirmed six migrations and zero rows in both listening_history and listening_state. The test data stayed in temporary PostgreSQL 18 clusters.
+
+### Verification
+
+- Passed `npm run lint`, `npm run typecheck`, `npm test` (24 unit tests), `npm run build` (26 generated entries), `npm run test:db` (one integration scenario) and `npm run test:e2e` (nine Edge tests). Existing authentication, creator management, episode validation and artwork checks passed.
+- Browser playback used real, silent MP3 frames, FFprobe and the loopback object store. Verified HTTP 206 with exact range bytes, the same audio node across client navigation, synchronized play and pause controls, seeking, skip buttons, preference restoration, a local queue, skipped unpublished items and automatic advance. Verified end-of-episode sleep and a five-minute deadline using an accelerated browser clock. The browser advanced the audio itself.
+- Confirmed the active save interval, continued playback during a forced HTTP 503, manual sync retry, signed-in resume from a second isolated browser context sharing the verified session, guest resume after reload, clear and removal. SQL tests covered pagination, two separate accounts, stale writes, duration bounds and hidden parents. Completion at 95 percent or natural end is a resume rule only.
+- Checked 375, 768, 1024 and 1440 px layouts. Edge touch emulation at 375 px exercised the mini and expanded controls with Media Session absent. Desktop Edge exposed the expected Media Session title and the registered pause action worked. Tested a first-request 403, bounded network retries and manual playback recovery. A real five-minute R2 signature expiry was not exercised.
+
+### Limitations and reproduction
+
+Use the [global player walkthrough](../README.md#try-the-global-player). Cloudflare R2 and Resend credentials were unavailable. Direct storage requests were tested on a local HTTP server and mail was captured locally. Real R2, device lock screens, hardware media buttons, iOS, Android and background suspension still need physical or external checks. A previously granted playback URL can remain valid for five minutes. Final progress writes are best effort. Guest history and queue IDs are local to the browser. Phase 7 awaits explicit instruction.
+
 ## Phase 5 — Episode management and audio uploads
 
 December 13, 2026. Added server-authorized episode drafts, editing, validation, publication, archive and restore for each creator's own podcasts. Studio includes real counts, drafts needing validation, recently updated items, search, filters, date sorting and pagination. Public lists use published episodes with ready audio and a published parent. Native page-local previews leave the persistent player, queues and history for Phase 6.

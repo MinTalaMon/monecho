@@ -9,7 +9,7 @@ export function AudioPreview({ id, title }: { id: string; title: string }) {
   const [error, setError] = useState(false);
   return <div className="my-4">
     <audio aria-label={"Listen to " + title} controls preload="none" className="w-full max-w-md"
-      src={`/api/episodes/${id}/playback`}
+      src={`/api/episodes/${id}/playback?preview=1`}
       onTimeUpdate={event => {
         const audio = event.currentTarget;
         if (!audio.error && audio.currentTime > 0) position.current = audio.currentTime;

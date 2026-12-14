@@ -7,12 +7,12 @@
 | 3. Design system and layout | Responsive shell, navigation, theme controls, homepage, cards and player interface. |
 | 4. Podcast management | Implemented creator onboarding, show lifecycle, categories, ownership and private cover artwork. Live R2 verification awaits credentials. |
 | 5. Episode management | Implemented episode lifecycle, direct signed uploads, FFprobe validation and native previews. Live R2 checks await credentials. |
-| 6. Audio streaming | Persistent player, range delivery, queue, speed, history, resume and Media Session. |
-| 7. Discovery | Featured, popular, trending and recent content with Mon Unicode search. |
+| 6. Audio streaming | Implemented shared native player, queue, speed, sleep timer, private history, resume and Media Session. Live R2 and physical-device checks remain. |
+| 7. Discovery | Implemented Mon Unicode search, suggestions, category browsing, featured podcasts, seven-day activity rankings and private content recommendations. |
 | 8. Community | Follows, likes, comments, bookmarks, playlists, notifications and reports. |
 | 9. Creator analytics | Deduplicated plays, listening statistics and creator dashboards. |
 | 10. Administration | Management, moderation, platform analytics and audit logs. |
 | 11. Production preparation | Security, accessibility, performance, integration and E2E review, build and recovery planning. |
 | 12. Deployment | Deferred until hosting and infrastructure are selected separately. |
 
-End each phase with verification and a progress report. Phases 1–5 are implemented. Start Phase 6 only after explicit instruction.
+End each phase with verification and a progress report. Phases 1–7 are implemented. Start Phase 8 only after explicit instruction.

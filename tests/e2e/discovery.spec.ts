@@ -12,9 +12,9 @@ for (const width of [375, 768, 1024, 1440]) {
     const mobile = width < 1024;
     const navigation = page.getByRole("navigation", { name: mobile ? "Mobile" : "Sidebar" });
     await expect(navigation).toBeVisible();
-    const player = page.getByRole("region", { name: "Audio player preview" });
+    const player = page.getByRole("region", { name: "Audio player" });
     await expect(player).toBeVisible();
-    await expect(player.getByRole("button", { name: "Play or pause unavailable" })).toBeDisabled();
+    await expect(player.getByRole("button", { name: "Play", exact:true })).toBeDisabled();
     const bounds = await player.boundingBox();
     expect(bounds!.y + bounds!.height).toBe(mobile ? (await navigation.boundingBox())!.y : 900);
     await page.evaluate(() => document.fonts.ready);
@@ -35,7 +35,7 @@ for (const width of [375, 768, 1024, 1440]) {
     await page.getByRole("button", { name: mobile ? "Expand player" : "Open queue" }).click();
     const dialog = page.getByRole("dialog");
     if (mobile) await dialog.getByRole("button", { name: "Queue" }).click();
-    await expect(dialog).toContainText("The queue will be available");
+    await expect(dialog).toContainText("Your queue is empty");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     if (!process.env.TEST_DATABASE_URL) return;
@@ -46,13 +46,21 @@ for (const width of [375, 768, 1024, 1440]) {
     await page.getByRole("navigation", { name: "Category filter" }).getByText("Education").click();
     await expect(page.getByText("No published podcasts", { exact: false })).toBeVisible();
     await navigation.getByText("Search", { exact: true }).click();
-    const search = page.getByRole("textbox", { name: "Search shows and creators" });
+    const search = page.getByRole("combobox", { name: "Search shows and creators" });
     await search.fill("လိက်မန် no-match");
     await search.press("Enter");
     await expect(page.getByText(/No matches/)).toBeVisible();
+    await expect(search).toHaveCount(1);
     await page.getByLabel("Clear search").click();
     await expect(page.getByText("Recent searches")).toBeVisible();
+    await page.reload();
+    await page.getByRole("link",{name:"လိက်မန် no-match"}).click();
+    await expect(page.getByText(/No matches/)).toBeVisible();
+    await page.getByLabel("Clear search").click();
+    await page.getByRole("button",{name:"Remove လိက်မန် no-match"}).click();
+    await expect(page.getByText("Recent searches")).toHaveCount(0);
     await checkWidth();
+    await page.screenshot({path:info.outputPath("search.png")});
     expect(errors).toEqual([]);
   });
 }
@@ -75,4 +83,75 @@ test("theme disclosure uses keyboard and remembers the selection", async ({ page
   await theme.click();
   await page.keyboard.press("Escape");
   await expect(theme).toBeFocused();
+});
+
+test("suggestions ignore delayed responses and support keyboard, pointer and filters",async({page,request})=>{
+  test.skip(!process.env.TEST_DATABASE_URL);
+  const endpoint="/api/search/suggestions?q=";
+  const response=await request.get(endpoint+"Mon%20Culture");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect((await response.json()).items[0]).toEqual({kind:"categories",label:"Mon Culture",href:"/categories/mon-culture"});
+  expect((await request.get(endpoint+"%00")).status()).toBe(400);
+  await page.goto("/search");
+  const input=page.getByRole("combobox",{name:"Search shows and creators"});
+  let release!:()=>void;
+  const delayed=new Promise<void>(resolve=>release=resolve);
+  await page.route("**/api/search/suggestions?q=Educ",async route=>{
+    const original=await route.fetch();
+    await delayed;
+    await route.fulfill({response:original}).catch(()=>{});
+  });
+  const started=page.waitForRequest(r=>r.url().endsWith("q=Educ"));
+  await input.fill("Educ");
+  await started;
+  await input.fill("Mon Culture");
+  const culture=page.getByRole("option",{name:/Mon Culture/}).and(page.locator("li"));
+  await expect(culture).toBeVisible();
+  release();
+  await input.press("ArrowDown");
+  await expect(culture).toHaveAttribute("aria-selected","true");
+  await input.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await input.fill("Mon Hist");
+  await page.getByRole("listbox").getByText("Mon History").click();
+  await expect(page).toHaveURL(/categories\/mon-history$/);
+  await page.goto("/search");
+  await input.fill("Mon Culture");
+  await expect(culture).toBeVisible();
+  await input.press("ArrowDown");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/categories\/mon-culture$/);
+  await page.goto("/search?q=Mon");
+  await page.getByRole("navigation",{name:"Result types"}).getByText("categories",{exact:true}).click();
+  await expect(page).toHaveURL(/tab=categories/);
+  await input.fill("Culture");
+  await page.getByRole("combobox",{name:"Sort by"}).selectOption("alphabetical");
+  await page.getByRole("combobox",{name:"Category",exact:true}).selectOption("mon-culture");
+  await page.getByRole("button",{name:"Apply"}).click();
+  await expect(page).toHaveURL(/category=mon-culture&sort=alphabetical/);
+  await expect(input).toHaveValue("Culture");
+  await expect(page.locator(".topic-card")).toHaveCount(1);
+  await expect(page.locator(".topic-card")).toContainText("Mon Culture");
+  await page.reload();
+  await expect(input).toHaveValue("Culture");
+  await expect(page.getByLabel("Sort by")).toHaveValue("alphabetical");
+  await page.getByLabel("Clear search").click();
+  await page.getByRole("button",{name:"Clear recent"}).click();
+  await expect(page.getByText("Recent searches")).toHaveCount(0);
+});
+
+test("a phone can open a category by tapping a suggestion",async({browser,baseURL})=>{
+  test.skip(!process.env.TEST_DATABASE_URL);
+  const context=await browser.newContext({baseURL,viewport:{width:375,height:812},isMobile:true,hasTouch:true});
+  try {
+    const page=await context.newPage();
+    await page.goto("/search");
+    const search=page.getByRole("combobox",{name:"Search shows and creators"});
+    await search.tap();
+    await search.fill("Mon Lang");
+    await page.getByRole("listbox").getByText("Mon Language").tap();
+    await expect(page).toHaveURL(/categories\/mon-language$/);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
+  } finally { await context.close(); }
 });

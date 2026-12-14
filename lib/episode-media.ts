@@ -3,10 +3,10 @@ import { currentUser } from "./session";
 import { getCover } from "./storage";
 import { signAudio } from "./audio-storage";
 
-export async function episodeMedia(id: string, audio: boolean) {
+export async function episodeMedia(id: string, audio: boolean, preview = false) {
   const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
   try {
-    const user = await currentUser();
+    const user = !audio || preview ? await currentUser() : null;
     const owner = user?.role === "creator" || user?.role === "admin" ? user.id : null;
     const key = await mediaKey(id, owner, audio);
     if (!key) return new Response(null,{ status:404, headers });

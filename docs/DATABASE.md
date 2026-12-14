@@ -39,9 +39,44 @@ Each episode can have many audio_uploads over time with at most one active attem
 - Publication and archive timestamps match the corresponding states. The seven audio columns must be present together or all absent. The status constraints require ready audio for a published episode. The service also checks the parent under a shared lock and verifies the delivery object with HEAD.
 - Episode indexes support scoped creation order, per-podcast publication order and the recent public feed. The upload table has unique staging and delivery keys, a partial unique index on active attempts per episode, an attempt history index and a staging expiry index. Completion and cleanup lock the episode before changing upload state. Terminal attempts retain their IDs for idempotency and track cleanup with staged_removed and delivery_removed.
 
+## Listening history
+
+Migration 0006 links each verified account to many episodes through listening_history. A unique user and episode pair holds one current position, duration, completion flag and listening timestamp. Membership is private to the session owner. Reads join the published podcast and ready, published episode. The service checks position against the trusted episode duration before each upsert. A per-account listening_state row serializes mutations, limits requests and remembers the deletion cutoff so delayed writes cannot recreate removed progress. No playback events or creator analytics are recorded.
+
+- `0006_listening_history.sql` uses text IDs, cascading foreign keys, a positive trusted duration, a position in the inclusive range from zero to duration, a boolean completion flag and timezone-aware timestamps. The composite recent-history index includes the episode ID to break ties. A second index supports episode references.
+- The server locks a visible episode and parent during progress validation. Saving uses a conditional upsert with a strictly newer listening timestamp. The client estimates server time from API responses. Requests more than 30 seconds ahead or a day old are rejected. The per-account cutoff protects removals against late writes. A simultaneous older write on another episode can be discarded by that cutoff. This rule favors removal over restoring stale data.
+- History pages return up to ten records ordered by most recent activity. Continue Listening selects unfinished records with positive progress. A changed duration makes the old position ineligible for resume. Each account is limited to 120 history changes per minute. Queue order, preferences and guest progress require no database tables.
+
+## Discovery
+
+Migration 0007 reuses creators → podcasts → episodes, podcast_categories and listening_history. No search history or recommendation table is needed. Podcast feature settings belong to the podcast and require a publication timestamp, a feature timestamp and a nonnegative position when enabled. Leaving publication clears the selection. Only a database administrator sets these fields. The migration fills blank descriptions for the twelve original categories.
+
+Generated search keys retain separate title and description fields for podcasts and episodes. The original display fields are unchanged. Partial GIN indexes over adjacent Unicode character pairs narrow published title suggestions before literal verification. A time-leading history index supports the seven-day window across accounts. The existing user-leading index remains appropriate for personal history. Existing publication, creator ownership, creator slug, per-show episode and bidirectional category indexes serve browsing.
+
+### Search normalization and indexes
+
+`catalog_key` applies [PostgreSQL NFC normalization](https://www.postgresql.org/docs/18/functions-string.html), space folding, trimming and locale-aware lowercase. The browser and server validate query text without stripping Mon marks. `strpos` treats percent, underscore and backslash literally. A query is one contiguous phrase. There is no stemming, transliteration, non-Unicode conversion or typo correction. Alternate spellings and noncanonical mark sequences may differ. Alphabetical order follows the database collation.
+
+`search_pairs` extracts overlapping two-code-point substrings. The GIN indexes podcast_suggestions and episode_suggestions filter title candidates. A final substring check discards pairs in the wrong order. Short one-character searches still work on the full results page. Full ranked search scans normalized keys to include descriptions and related fields. The stored columns trade disk and write work for fewer normalization calls on reads. Adding them rewrites the two tables under a migration lock. Schedule migration accordingly on populated installations.
+
+The partial podcasts_featured index follows the carousel order. listening_activity supports the positive-position date window across users. A scan can be cheaper when most history is recent. See [performance measurements](PROGRESS.md#phase-7--discovery-search-and-categories).
+
+### Editorial maintenance
+
+Use a trusted database administrator session in pgAdmin. Substitute the approved published show's actual slug and a nonnegative position. Inspect the returned row. No Studio input or application endpoint accepts these fields.
+
+```sql
+UPDATE podcasts
+SET is_featured = true, featured_at = now(), featured_order = 10
+WHERE slug = 'approved-show-slug' AND status = 'published'
+RETURNING slug, featured_at, featured_order;
+```
+
+To remove the selection, set is_featured to false and both other fields to NULL for the chosen slug. Unpublishing or archiving clears all three automatically. Republishing needs a new editorial decision.
+
 ## Relationship diagram
 
-Identity, creator, show, category, episode and upload relationships are implemented. Community relationships guide later feature migrations.
+Identity, creator, show, category, episode, upload and listening history relationships are implemented. Community relationships guide later feature migrations.
 
 ```mermaid
 erDiagram
@@ -66,6 +101,7 @@ erDiagram
     PLAYLISTS ||--o{ PLAYLIST_EPISODES : orders
     EPISODES ||--o{ PLAYLIST_EPISODES : included
     USER ||--o{ LISTENING_HISTORY : resumes
+    USER ||--o| LISTENING_STATE : controls
     EPISODES ||--o{ LISTENING_HISTORY : tracked
     EPISODES ||--o{ LISTENING_EVENTS : played
     USER o|--o{ LISTENING_EVENTS : listens
@@ -74,6 +110,6 @@ erDiagram
     USER ||--o{ AUDIT_LOGS : administers
 ```
 
-Better Auth also requires verification records keyed by identifier. Profiles and creators reference unique auth users. Follows, likes, bookmarks and listening history will each enforce uniqueness on their entity pair. Playlist membership needs a stable position. Use foreign keys for moderation targets and record actors and actions in the audit log. Define target types and deletion policy with the moderation migration.
+Better Auth also requires verification records keyed by identifier. Profiles and creators reference unique auth users. Listening history enforces uniqueness per account and episode. Future follow, like and bookmark records should enforce unique pairs. Playlist membership needs a stable position. Use foreign keys for moderation targets and record actors and actions in the audit log. Define target types and deletion policy with the moderation migration.
 
 Store media keys and verified size, content type and duration in PostgreSQL. Keep binaries in R2. Use timezone-aware timestamps, checks for nonnegative durations and sizes, normalized Unicode text and indexes for publication state, recency, ownership and foreign-key lookups. Each future migration should document its constraints and query paths.

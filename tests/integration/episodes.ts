@@ -6,6 +6,7 @@ import { ownedEpisodes, publishedEpisodes } from "../../lib/episodes";
 import { beginUpload } from "../../lib/audio-uploads";
 import { cleanAudio } from "../../lib/media-cleanup";
 import * as storage from "../../lib/storage";
+import { checkHistory } from "./history";
 
 export async function checkEpisodeTransactions(client: pg.Client, owner: string, other: string, show: string) {
   const form = new FormData();
@@ -43,4 +44,5 @@ export async function checkEpisodeTransactions(client: pg.Client, owner: string,
   form.set("size","123");
   form.set("type","audio/mpeg");
   await expect(beginUpload(owner,id,form)).rejects.toMatchObject({status:429});
+  await checkHistory(client,owner,other,show);
 }

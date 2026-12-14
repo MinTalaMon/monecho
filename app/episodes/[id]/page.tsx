@@ -5,7 +5,8 @@ import { publishedEpisodes } from "@/lib/episodes";
 import { SectionHeader } from "@/components/catalog/cards";
 import { ShareButton } from "@/components/catalog/share";
 import { EpisodeInfo, EpisodeList } from "@/components/episodes/list";
-import { AudioPreview } from "@/components/episodes/preview";
+import { TrackButton, TrackProgress } from "@/components/player/buttons";
+import { trackOf } from "@/lib/listening";
 
 export default async function EpisodePage(props: PageProps<"/episodes/[id]">) {
   const [item] = await publishedEpisodes({id:(await props.params).id});
@@ -18,7 +19,8 @@ export default async function EpisodePage(props: PageProps<"/episodes/[id]">) {
         <Link href={"/podcasts/" + item.podcastSlug}>{item.podcast}</Link> · <Link href={"/creators/" + item.username}>{item.creator}</Link>
         <h1 lang="mnw">{item.title}</h1>
         <EpisodeInfo item={item}/>
-        <AudioPreview id={item.id} title={item.title}/>
+        <TrackProgress track={trackOf(item)}/>
+        <div className="my-4"><TrackButton track={trackOf(item)} variant="detail"/></div>
         <p className="whitespace-pre-wrap" lang="mnw">{item.description}</p>
         <div className="actions"><ShareButton/></div>
       </div>

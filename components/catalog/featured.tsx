@@ -1,5 +1,6 @@
 "use client";
 
+import { TrackButton } from "@/components/player/buttons";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -12,10 +13,11 @@ export function FeaturedPodcast({ shows }: { shows: Podcast[] }) {
   return <section aria-label="Featured podcasts" className="hero">
     {show.art && <Image src={show.art} fill priority unoptimized alt={show.title + " cover"}/>}
     <div className="hero-copy" aria-live="polite">
-      <div className="eyebrow"><Radio size={18}/>Recently published</div>
+      <div className="eyebrow"><Radio size={18}/>Featured podcast</div>
       <h2 lang="mnw" className="line-clamp-2">{show.title}</h2>
       <p lang="mnw" className="line-clamp-2">{show.description}</p>
-      <Link className="pill primary" href={`/podcasts/${show.slug}`}>View podcast <ArrowRight size={17}/></Link>
+      <div className="flex flex-wrap gap-2">{show.latest && <TrackButton track={show.latest} variant="latest"/>}
+      <Link className={show.latest ? "pill hero-link" : "pill primary"} href={`/podcasts/${show.slug}`}>View podcast <ArrowRight size={17}/></Link></div>
     </div>
     {shows.length > 1 && <div className="hero-controls">
       <div className="dots" aria-hidden="true">{shows.map((item, i) => <i key={item.slug} className={i === index ? "selected" : ""}/>)}</div>

@@ -1,6 +1,8 @@
+import { TrackButton, TrackProgress } from "@/components/player/buttons";
+import { trackOf } from "@/lib/listening";
 import Image from "next/image";
 import Link from "next/link";
-import { AudioLines, ChevronRight } from "lucide-react";
+import { AudioLines } from "lucide-react";
 import type { Episode } from "@/lib/episodes";
 import { EpisodeActions } from "./actions";
 import { AudioPreview } from "./preview";
@@ -14,15 +16,17 @@ export function EpisodeInfo({ item }: { item: Episode }) {
 }
 
 export function EpisodeList({ items }: { items: Episode[] }) {
-  return items.map(item => <Link key={item.id} className="episode-row" href={"/episodes/" + item.id}>
+  return items.map(item => <article key={item.id} className="episode-row"><Link className="episode-content" href={"/episodes/" + item.id}>
     {item.art && <Image src={item.art} alt={item.title + " artwork"} unoptimized width={88} height={88}/>}
     <div>
       <span>{item.podcast} · {item.creator}</span>
       <strong lang="mnw">{item.title}</strong>
       <p lang="mnw" className="line-clamp-2 text-sm">{item.description}</p>
       <EpisodeInfo item={item}/>
-    </div><ChevronRight aria-hidden="true"/>
-  </Link>);
+      <TrackProgress track={trackOf(item)}/>
+    </div></Link>
+    <TrackButton track={trackOf(item)}/>
+  </article>);
 }
 
 export function StudioEpisodes({ items, detail = false }: { items: Episode[]; detail?: boolean }) {

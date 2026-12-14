@@ -1,6 +1,7 @@
 import { expect, type Page, type APIRequestContext } from "@playwright/test";
 import type pg from "pg";
 import { silentMP3 } from "../mp3";
+import { exercisePlayer } from "./player-journey";
 
 export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg.Client, podcast:string, showPath:string, other:string) {
   const headers = { origin:new URL(page.url()).origin };
@@ -91,7 +92,8 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
   expect((await guest.get(detail)).status()).toBe(404);
   expect((await guest.get(playback)).status()).toBe(404);
   expect((await guest.get(art)).status()).toBe(404);
-  expect((await api.get(playback)).status()).toBe(200);
+  expect((await api.get(playback)).status()).toBe(404);
+  expect((await api.get(playback+"?preview=1")).status()).toBe(200);
   const upload = (await db.query("SELECT id FROM audio_uploads WHERE episode_id=$1 AND state='ready'",[draft.id])).rows[0].id;
   expect((await action("complete",{upload})).status()).toBe(200);
   expect((await post(create+"/"+foreign,{action:"complete",upload})).status()).toBe(404);
@@ -120,20 +122,28 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
   expect(html).not.toContain((await row()).audio_object_key);
   await page.goto(detail);
   await responsive();
-  const audio = main.locator("audio");
-  await audio.evaluate(async (a: HTMLAudioElement) => { a.muted=true; await a.play(); });
-  await expect.poll(()=>audio.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBeGreaterThan(0);
-  await audio.evaluate((a:HTMLAudioElement)=>{ a.currentTime=6; });
-  await expect.poll(()=>audio.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBeGreaterThan(6);
   for (const url of ["/","/explore",showPath+"?sort=oldest","/search?tab=episodes"]) {
     await page.goto(url);
     await expect(main.locator(".episode-row").first()).toContainText(title);
   }
+  const suggest="/api/search/suggestions?q="+encodeURIComponent(title);
+  expect((await (await guest.get(suggest)).json()).items[0].href).toBe(detail);
+  await db.query("UPDATE podcasts SET is_featured=true,featured_at=now(),featured_order=1 WHERE id=$1",[podcast]);
+  for(const url of ["/","/explore","/categories/mon-culture"]) {
+    await page.goto(url);
+    await expect(main.getByRole("region",{name:"Featured podcasts"})).toContainText("ဘာသာမန်");
+    await expect(main.getByText("Trending podcasts")).toHaveCount(0);
+    await responsive();
+  }
+  await page.goto("/search?q="+encodeURIComponent("မန်"));
+  await expect(main.locator(".episode-row").first()).toContainText(title);
+  await responsive();
   await page.goto("/studio/episodes?sort=published&status=published&podcast="+podcast+"&q="+encodeURIComponent(title));
   await expect(main.locator("article")).toHaveCount(1);
   await responsive();
   await page.goto("/studio");
   await expect(page.locator(".episode-counts strong")).toHaveText(["1","1","0","0","0"]);
+  await exercisePlayer(page,guest,podcast,showPath,draft.id,title);
   expect((await action("unpublish")).status()).toBe(200);
   expect((await guest.get(playback)).status()).toBe(404);
   expect((await action("archive")).status()).toBe(200);
@@ -142,6 +152,12 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
   expect((await row()).status).toBe("draft");
   expect((await action("publish")).status()).toBe(200);
   return async () => {
+    expect((await (await guest.get(suggest)).json()).items).toEqual([]);
+    for(const url of ["/","/explore","/categories/mon-culture","/search?q="+encodeURIComponent(title)]) {
+      const content=await (await guest.get(url)).text();
+      expect(content).not.toContain(draft.id);
+      expect(content).not.toContain(podcast);
+    }
     for (const url of [detail,playback,art]) expect((await guest.get(url)).status()).toBe(404);
   };
 }

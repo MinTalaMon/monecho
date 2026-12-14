@@ -1,18 +1,29 @@
+import { ListeningHistory } from "@/components/player/history-list";
 import { publishedEpisodes } from "@/lib/episodes";
 import { EpisodeList } from "@/components/episodes/list";
 import Image from "next/image";
 import Link from "next/link";
-import { categories, publicCreators, publishedShows } from "@/lib/catalog";
+import { currentUser } from "@/lib/session";
+import { activity, recommendations } from "@/lib/discovery";
+import { publicTopics, publishedShows } from "@/lib/catalog";
 import { FeaturedPodcast } from "@/components/catalog/featured";
 import { CategoryCards, CreatorCards, PodcastGrid, SectionHeader } from "@/components/catalog/cards";
 
 export default async function Home() {
   const configured = Boolean(process.env.DATABASE_URL);
-  const [shows, people, topics, episodes] = configured
-    ? await Promise.all([publishedShows(), publicCreators(), categories(), publishedEpisodes()]) : [[], [], [], []];
+  const [shows, featured, topics, episodes, trends, user] = configured
+    ? await Promise.all([publishedShows(), publishedShows({featured:true,limit:3}), publicTopics(),
+        publishedEpisodes({limit:5}), activity(), currentUser()])
+    : [[], [], [], [], null, null] as const;
+  const spotlight = featured.slice(0,3);
+  const trending = trends?.shows ?? [];
+  const highlights = [...spotlight,...trending];
+  const recent = shows.filter(show=>!highlights.some(item=>item.id===show.id)).slice(0,5);
+  const picks = shows.length ? await recommendations(user?.id ?? null,[...highlights,...recent].map(show=>show.id)) : null;
+  const browse = [...topics].sort((a,b)=>b.shows-a.shows).slice(0,6);
   return <>
     <h1 className="sr-only">The Voice of Mon People</h1>
-    {shows.length ? <FeaturedPodcast shows={shows.slice(0, 3)}/> :
+    {spotlight.length ? <FeaturedPodcast shows={spotlight}/> : !shows.length &&
       <section className="hero">
         <Image src="/art/river.webp" fill priority sizes="100vw" alt="A golden pagoda overlooking a river at sunset"/>
         <div className="hero-copy">
@@ -21,12 +32,19 @@ export default async function Home() {
           <Link className="pill primary" href="/become-creator">Become a creator</Link>
         </div>
       </section>}
-    <SectionHeader title="Recently published" href="/explore"/>
-    {shows.length ? <PodcastGrid shows={shows.slice(0, 5)}/> :
-      <p className="muted">{configured ? "No podcasts have been published yet." : "The catalog is currently unavailable."}</p>}
-    <SectionHeader title="Latest episodes" href="/search?tab=episodes"/>
+    <ListeningHistory compact/>
+    {!!trending.length && <><SectionHeader title="Trending podcasts"/><PodcastGrid shows={trending}/></>}
+    {(recent.length>0 || !shows.length) && <>
+      <SectionHeader title="Recently published" href="/explore"/>
+      {recent.length ? <PodcastGrid shows={recent}/> :
+        <p className="muted">{configured ? "No podcasts have been published yet." : "The catalog is currently unavailable."}</p>}
+    </>}
+    <SectionHeader title="Latest episodes" href="/search?tab=episodes&sort=newest"/>
     {episodes.length ? <EpisodeList items={episodes.slice(0,5)}/> : <p className="muted">No published episodes yet.</p>}
-    {topics.length > 0 && <><SectionHeader title="Browse categories" href="/categories"/><CategoryCards items={topics.slice(0, 6)}/></>}
-    {people.length > 0 && <><SectionHeader title="Creators" href="/search?tab=creators"/><CreatorCards items={people.slice(0, 6)}/></>}
+    {!!picks?.shows.length && <><SectionHeader title={picks.personal ? "Recommended for you" : "Discover more podcasts"}/>
+      <PodcastGrid shows={picks.shows}/></>}
+    {browse.length>0 && <><SectionHeader title="Browse categories" href="/categories"/><CategoryCards items={browse}/></>}
+    {!!trends?.people.length && <><SectionHeader title={trends.popular ? "Popular creators" : "Creators"} href="/search?tab=creators"/>
+      <CreatorCards items={trends.people}/></>}
   </>;
 }

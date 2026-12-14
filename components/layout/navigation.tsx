@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import Form from "next/form";
+import { SearchInput } from "../catalog/search-input";
 import Image from "next/image";
 import { useRef, useState, type ReactNode } from "react";
 import { House, Compass, Search, Library, Bookmark, History, UserRound, Settings, Users, Mic2,
@@ -100,9 +100,7 @@ export function AppHeader({ viewer, theme }: { viewer: Viewer; theme: Theme }) {
   const path = usePathname();
   return <header className="app-header">
     <Brand/>
-    <Form key={path} action="/search" className="header-search" role="search">
-      <Search size={19}/><input type="search" name="q" aria-label="Search catalog" placeholder="Search podcasts, episodes and creators…" maxLength={100}/>
-    </Form>
+    {path!=="/search" ? <SearchInput key={path} header/> : <span className="grow"/>}
     <div className="tools">
       <ThemeSwitcher initial={theme}/>
       {viewer ? <>
