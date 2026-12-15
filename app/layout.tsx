@@ -1,3 +1,4 @@
+import {CommunityProvider} from "@/components/community/provider";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -21,6 +22,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const viewer = user && { name: user.name, role: user.role, image: user.image };
   return <html lang="en" data-theme={theme}><body>
     <a href="#content" className="skip">Skip to content</a>
+    <CommunityProvider key={scope} scope={scope}>
     <AudioProvider key={scope} scope={scope}>
       <AppSidebar role={user?.role}/>
       <div className="workspace">
@@ -30,5 +32,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <MobileNavigation/>
       <AudioPlayer/>
     </AudioProvider>
+    </CommunityProvider>
   </body></html>;
 }

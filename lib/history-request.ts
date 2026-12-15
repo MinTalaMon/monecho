@@ -7,7 +7,7 @@ const eventSchema = z.strictObject({
   position:z.number().nonnegative(), ended:z.boolean().default(false), at:z.number().int().positive()
 });
 
-async function body(req: Request) {
+export async function jsonBody(req: Request, maximum=8192) {
   if (!req.headers.get("content-type")?.startsWith("application/json")) throw new InputError("Expected JSON.",415);
   const reader = req.body?.getReader();
   if (!reader) throw new InputError("Missing request.");
@@ -17,7 +17,7 @@ async function body(req: Request) {
     const {value,done} = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size>8192) { await reader.cancel(); throw new InputError("Request too large.",413); }
+    if (size>maximum) { await reader.cancel(); throw new InputError("Request too large.",413); }
     chunks.push(value);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString()); }
@@ -34,7 +34,7 @@ export async function listeningRequest(req: Request, id?: string) {
     const scope = req.headers.get("x-listener");
     if (scope && scope !== (user ? listenerScope(user.id) : "guest")) throw new InputError("Account changed. Reload this page.",409);
     if (req.method==="POST") {
-      const ids = z.array(z.uuid()).max(100).safeParse(await body(req));
+      const ids = z.array(z.uuid()).max(100).safeParse(await jsonBody(req));
       if (!ids.success) throw new InputError("Invalid episode list.");
       return json({items:await lookupTracks(user?.id ?? null,ids.data)});
     }
@@ -48,7 +48,7 @@ export async function listeningRequest(req: Request, id?: string) {
       return json({items:items.slice(0,10),more:items.length>10});
     }
     if (req.method==="DELETE") return json(await changeHistory(user.id,id));
-    const value = eventSchema.safeParse(await body(req));
+    const value = eventSchema.safeParse(await jsonBody(req));
     if (!id || !value.success || value.data.at > Date.now()+30000 || value.data.at < Date.now()-86400000)
       throw new InputError("Invalid listening progress.");
     return json(await changeHistory(user.id,id,value.data));

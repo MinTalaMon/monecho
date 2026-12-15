@@ -2,6 +2,7 @@ import { getPool } from "./db";
 import type { Status } from "./validations/podcast";
 
 export type Episode = {
+  likes?:number; comments?:number;
   id: string; title: string; description: string; number: number | null; season: number | null;
   podcast: string; podcastId: string; podcastSlug: string; creator: string; username: string; parent: Status;
   status: Status; audio: "pending" | "uploaded" | "validating" | "ready" | "failed";
@@ -23,7 +24,10 @@ async function list(filter: Filter, owner: string | null) {
     : filter.ids ? "array_position($10,e.id)" : filter.sort === "alphabetical" ? "e.title_key"
     : filter.sort === "oldest" ? "e.published_at ASC" : "e.published_at DESC";
   return (await getPool().query<Episode>(`
-    SELECT ${trackFields},e.description,e.episode_number AS number,e.season_number AS season,
+    SELECT ${owner!==null ? `(SELECT count(*)::int FROM episode_likes WHERE episode_id=e.id) AS likes,
+      (SELECT count(*)::int FROM comments m LEFT JOIN comments root ON root.id=m.parent_id
+       WHERE m.episode_id=e.id AND m.status='visible' AND (root.id IS NULL OR root.status IN ('visible','deleted'))) AS comments,` : ""}
+      ${trackFields},e.description,e.episode_number AS number,e.season_number AS season,
       p.id AS "podcastId",p.slug AS "podcastSlug",p.status AS parent,
       c.slug AS username,e.status,e.audio_status AS audio,
       e.bitrate_kbps AS bitrate,e.audio_file_size AS bytes,

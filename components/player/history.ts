@@ -4,7 +4,8 @@ import { guestLimit, progressAt, type Progress, type Entry, type Track } from "@
 export class Snapshot<T> {
   private listeners = new Set<() => void>();
   private value: T;
-  constructor(initial: T) { this.value = initial; }
+  readonly initial:()=>T;
+  constructor(initial: T) { this.value = initial; this.initial=()=>initial; }
   read = () => this.value;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -64,7 +65,7 @@ export class ListenerHistory {
 
   private async request(url:string, options:RequestInit = {}) {
     const start = Date.now();
-    const response = await fetch(url, { ...options, cache:"no-store", headers:{
+    const response = await fetch(url, { signal:AbortSignal.timeout(8000), ...options, cache:"no-store", headers:{
       "x-listener":this.scope, ...(options.body ? {"Content-Type":"application/json"} : {}),
     }});
     if (!response.ok) throw new Error("History request failed.");

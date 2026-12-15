@@ -1,3 +1,4 @@
+import {EngagementControls} from "../community/controls";
 import { TrackButton } from "@/components/player/buttons";
 import Link from "next/link";
 import Image from "next/image";
@@ -16,6 +17,7 @@ export function PodcastCard({ show }: { show: Podcast }) {
     <strong lang="mnw">{show.title}</strong><span>{show.creator}</span>
   </Link>
     {show.latest && <TrackButton track={show.latest} variant="cover"/>}
+    <EngagementControls id={show.id} title={show.title} show/>
   </div>;
 }
 
@@ -72,15 +74,15 @@ export function EmptyState({ children }: { children: React.ReactNode }) {
   return <div className="empty"><Headphones size={30}/><p>{children}</p><Link href="/explore">Explore podcasts</Link></div>;
 }
 
-export function Pagination({ page, more, query, param="page", label="Pagination" }: { page: number; more: boolean; query: Query; param?: string; label?: string }) {
+export function Pagination({ page, more, query, param="page", label="Pagination", anchor="" }: { anchor?: string; page: number; more: boolean; query: Query; param?: string; label?: string }) {
   if (page === 1 && !more) return null;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (typeof value === "string" && ["page", "ep", "q", "category", "tab", "sort", "status", "podcast"].includes(key)) params.set(key, value);
+    if (typeof value === "string" && ["page", "ep", "thread", "episode", "q", "category", "tab", "sort", "status", "podcast"].includes(key)) params.set(key, value);
   }
   function href(number: number) {
     params.set(param, String(number));
-    return "?" + params.toString();
+    return "?" + params.toString() + anchor;
   }
   return <nav aria-label={label} className="filters mt-6">
     {page > 1 && <Link href={href(page - 1)}>Previous</Link>}

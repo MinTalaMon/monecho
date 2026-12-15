@@ -1,3 +1,4 @@
+import {EngagementControls,ReportButton} from "@/components/community/controls";
 import { TrackButton } from "@/components/player/buttons";
 import { publishedEpisodes } from "@/lib/episodes";
 import { EpisodeList } from "@/components/episodes/list";
@@ -25,7 +26,8 @@ export default async function PodcastPage(props: PageProps<"/podcasts/[slug]">) 
         <h1 lang="mnw">{show.title}</h1>
         <Link href={`/creators/${show.username}`}>{show.creator}</Link> · Mon
         <p lang="mnw" className="whitespace-pre-wrap">{show.description}</p>
-        <div className="actions">{show.latest && <TrackButton track={show.latest} variant="latest"/>}<ShareButton/></div>
+        <div className="actions">{show.latest && <TrackButton track={show.latest} variant="latest"/>}<ShareButton/><ReportButton id={show.id} target="podcast"/></div>
+        <EngagementControls id={show.id} title={show.title} show detail/>
       </div>
     </section>
     <SectionHeader title="Episodes"/>

@@ -6,18 +6,18 @@ export const activitySql = `
   WITH activity AS (
     SELECT CASE WHEN grouping(e.id)=0 THEN 'episode'
                 WHEN grouping(p.id)=0 THEN 'podcast' ELSE 'creator' END AS kind,
-      coalesce(e.id,p.id,c.id) AS id,count(DISTINCT h.user_id) AS listeners,
-      max(h.last_listened_at) AS recent
+      coalesce(e.id,p.id,c.id) AS id,count(DISTINCT coalesce('u'||h.user_id,'g'||h.guest_hash)) AS listeners,
+      count(*) AS plays,max(h.qualified_at) AS recent
     FROM ${episodeSources}
-    JOIN listening_history h ON h.episode_id=e.id
-    WHERE ${publicEpisode} AND h.position_seconds>0 AND h.duration_seconds=e.duration_seconds
-      AND h.last_listened_at BETWEEN now()-interval '7 days' AND now()
+    JOIN listening_sessions h ON h.episode_id=e.id
+    WHERE ${publicEpisode} AND h.duration_ms=e.duration_seconds*1000
+      AND h.qualified_at BETWEEN now()-interval '7 days' AND now()
       AND ($1::text IS NULL OR EXISTS (SELECT 1 FROM podcast_categories pc JOIN categories k ON pc.category_id=k.id
         WHERE pc.podcast_id=p.id AND k.slug=$1 AND k.is_active))
     GROUP BY GROUPING SETS ((e.id),(p.id),(c.id))
-    HAVING count(DISTINCT h.user_id)>=2
+    HAVING count(DISTINCT coalesce('u'||h.user_id,'g'||h.guest_hash))>=2
   ), ranked AS (
-    SELECT kind,id,row_number() OVER(PARTITION BY kind ORDER BY listeners DESC,recent DESC,id) AS position FROM activity
+    SELECT kind,id,row_number() OVER(PARTITION BY kind ORDER BY listeners DESC,plays DESC,recent DESC,id) AS position FROM activity
   ) SELECT kind,id FROM ranked WHERE position<=5 ORDER BY position,kind`;
 
 export async function activity(category?: string) {

@@ -41,7 +41,7 @@ Each episode can have many audio_uploads over time with at most one active attem
 
 ## Listening history
 
-Migration 0006 links each verified account to many episodes through listening_history. A unique user and episode pair holds one current position, duration, completion flag and listening timestamp. Membership is private to the session owner. Reads join the published podcast and ready, published episode. The service checks position against the trusted episode duration before each upsert. A per-account listening_state row serializes mutations, limits requests and remembers the deletion cutoff so delayed writes cannot recreate removed progress. No playback events or creator analytics are recorded.
+Migration 0006 links each verified account to many episodes through listening_history. A unique user and episode pair holds one current position, duration, completion flag and listening timestamp. Membership is private to the session owner. Reads join the published podcast and ready, published episode. The service checks position against the trusted episode duration before each upsert. A per-account listening_state row serializes mutations, limits requests and remembers the deletion cutoff so delayed writes cannot recreate removed progress. The history service records no playback events. Analytics use separate records.
 
 - `0006_listening_history.sql` uses text IDs, cascading foreign keys, a positive trusted duration, a position in the inclusive range from zero to duration, a boolean completion flag and timezone-aware timestamps. The composite recent-history index includes the episode ID to break ties. A second index supports episode references.
 - The server locks a visible episode and parent during progress validation. Saving uses a conditional upsert with a strictly newer listening timestamp. The client estimates server time from API responses. Requests more than 30 seconds ahead or a day old are rejected. The per-account cutoff protects removals against late writes. A simultaneous older write on another episode can be discarded by that cutoff. This rule favors removal over restoring stale data.
@@ -74,9 +74,23 @@ RETURNING slug, featured_at, featured_order;
 
 To remove the selection, set is_featured to false and both other fields to NULL for the chosen slug. Unpublishing or archiving clears all three automatically. Republishing needs a new editorial decision.
 
+## Community
+
+Migration 0008 links verified account IDs to podcast_follows, episode_likes and bookmarks with unique owner and target pairs. Playlists belong to one account, are private and have unique episode and deferred unique position constraints on playlist_episodes. Comments reference one account and episode. A composite self-reference requires a root in that episode. Deleting a comment clears the text while retaining its key for replies and reports. Creator hiding and restoration are recorded in comment_moderation with the acting user. Administrator removal has an independent status.
+
+Notifications belong to a recipient, refer to the acting account and relevant podcast, episode and comment, and retain a deduplication key after dismissal. Episode first publication is tracked independently of edits. Reports have exactly one matching foreign key to a creator, podcast, episode or comment. An active report is unique per reporter and target. Community limits are per user and operation family.
+
+## Creator analytics
+
+Migration 0009 adds listening_sessions for a published episode and exactly one verified account or consented guest digest. Each session owns listening_events keyed by session and sequence. Events cascade with sessions and user removal. Session rows retain trusted duration, cumulative active milliseconds, qualification and completion timestamps, a temporary union of played millisecond intervals and ten retention flags. Reporting uses these session facts. Raw events are never queried by Studio.
+
+An insert or delete on podcast_follows appends one podcast_follow_events record in the same transaction. Changes are linked to the podcast and account. Account removal can anonymise the change by clearing its user reference. No historical rows are inferred from history or existing follows. An episode and start-time index supports scoped reporting. A partial qualification-time index serves the seven-day public ranking. Receipt-time indexes support bounded maintenance.
+
+`npm run analytics:cleanup` previews a batch without changing records. After explicit approval for deletion, `npm run analytics:cleanup -- --apply` processes at most 5,000 per task in one transaction. Expire detailed events after 30 days. Clear played intervals at natural or explicit end and after one idle day for abandoned sessions. Retain session measurements and follower changes for 24 months. Repeat approved maintenance until no eligible rows remain. There is no automatic job or daily summary. All-time figures cover retained records and will change after removal. Account-level deletion cascades to listening sessions and samples. Follow changes permit removing their user reference. Private history deletion affects only resume data. No account-deletion UI is added here.
+
 ## Relationship diagram
 
-Identity, creator, show, category, episode, upload and listening history relationships are implemented. Community relationships guide later feature migrations.
+Identity, creator, show, category, episode, upload and listening history relationships are implemented. Community relationships are implemented in 0008. Analytics relationships are implemented in 0009. General administrator audit logs remain future work.
 
 ```mermaid
 erDiagram
@@ -103,13 +117,28 @@ erDiagram
     USER ||--o{ LISTENING_HISTORY : resumes
     USER ||--o| LISTENING_STATE : controls
     EPISODES ||--o{ LISTENING_HISTORY : tracked
-    EPISODES ||--o{ LISTENING_EVENTS : played
-    USER o|--o{ LISTENING_EVENTS : listens
+    EPISODES ||--o{ LISTENING_SESSIONS : played
+    USER o|--o{ LISTENING_SESSIONS : listens
+    LISTENING_SESSIONS ||--o{ LISTENING_EVENTS : records
+    PODCASTS ||--o{ PODCAST_FOLLOW_EVENTS : changes
+    USER o|--o{ PODCAST_FOLLOW_EVENTS : initiates
     USER ||--o{ NOTIFICATIONS : receives
+    USER ||--o{ COMMUNITY_LIMITS : limited
+    COMMENTS o|--o{ COMMENTS : replies
+    COMMENTS ||--o{ COMMENT_MODERATION : decisions
+    USER ||--o{ COMMENT_MODERATION : moderates
+    USER ||--o{ NOTIFICATIONS : acts
+    PODCASTS ||--o{ NOTIFICATIONS : concerns
+    EPISODES o|--o{ NOTIFICATIONS : concerns
+    COMMENTS o|--o{ NOTIFICATIONS : concerns
     USER ||--o{ REPORTS : submits
+    PODCASTS o|--o{ REPORTS : target
+    EPISODES o|--o{ REPORTS : target
+    CREATORS o|--o{ REPORTS : target
+    COMMENTS o|--o{ REPORTS : target
     USER ||--o{ AUDIT_LOGS : administers
 ```
 
-Better Auth also requires verification records keyed by identifier. Profiles and creators reference unique auth users. Listening history enforces uniqueness per account and episode. Future follow, like and bookmark records should enforce unique pairs. Playlist membership needs a stable position. Use foreign keys for moderation targets and record actors and actions in the audit log. Define target types and deletion policy with the moderation migration.
+Better Auth also requires verification records keyed by identifier. Profiles and creators reference unique auth users. Listening history enforces uniqueness per account and episode. Playlist updates serialize on the owned playlist row.
 
 Store media keys and verified size, content type and duration in PostgreSQL. Keep binaries in R2. Use timezone-aware timestamps, checks for nonnegative durations and sizes, normalized Unicode text and indexes for publication state, recency, ownership and foreign-key lookups. Each future migration should document its constraints and query paths.

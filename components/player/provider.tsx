@@ -23,5 +23,5 @@ export function usePlayer() {
 }
 
 export function useSnapshot<T>(source:Snapshot<T>) {
-  return useSyncExternalStore(source.subscribe,source.read,source.read);
+  return useSyncExternalStore(source.subscribe,source.read,source.initial);
 }

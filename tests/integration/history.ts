@@ -1,3 +1,5 @@
+import {checkAnalytics} from "./analytics";
+import {checkCommunity} from "./community";
 import { checkDiscovery } from "./discovery";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -26,13 +28,14 @@ export async function checkHistory(client:pg.Client,owner:string,other:string,sh
   expect((await lookupTracks(null,[id]))[0].progress).toBeNull();
   await changeHistory(other,id,{...event,position:50});
   await checkDiscovery(client,owner,other,show,id);
+  await checkAnalytics(client,owner,other,show,id);
   await changeHistory(owner,id);
   expect(await changeHistory(owner,id,event)).toEqual({saved:false});
   expect((await lookupTracks(owner,[id]))[0].progress).toBeNull();
   await changeHistory(owner);
   expect(await historyPage(owner,1,false)).toHaveLength(0);
   expect((await historyPage(other,1,false))[0].progress?.position).toBe(50);
-  await client.query("UPDATE podcasts SET status='draft',published_at=NULL WHERE id=$1",[show]);
+  await checkCommunity(client,owner,other,show,id,rows[1].id);
   expect(await historyPage(other,1,false)).toHaveLength(0);
   expect((await client.query("SELECT is_featured,featured_at,featured_order FROM podcasts WHERE id=$1",[show])).rows[0])
     .toEqual({is_featured:false,featured_at:null,featured_order:null});

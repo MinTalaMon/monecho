@@ -1,5 +1,6 @@
 "use client";
 
+import {EngagementControls} from "../community/controls";
 import Link from "next/link";
 import Image from "next/image";
 import { useRef, useState } from "react";
@@ -49,6 +50,16 @@ function Speed() {
   return <select aria-label="Playback speed" title="Playback speed" value={speed} onChange={e=>player.speed(Number(e.target.value))}>
     {speeds.map(value=><option key={value} value={value}>{value}×</option>)}
   </select>;
+}
+
+function GuestConsent() {
+  const {analytics}=usePlayer();
+  const consent=useSnapshot(analytics.consent);
+  return consent===null?null:<label className="flex gap-3 items-start text-sm mt-4">
+    <input type="checkbox" className="mt-1 size-5 shrink-0" checked={consent}
+      onChange={e=>analytics.optIn(e.target.checked)}/>
+    Share listening activity for creator statistics using a random ID on this browser. Turn off to forget the ID.
+  </label>;
 }
 
 function Sleep() {
@@ -144,6 +155,7 @@ export function AudioPlayer() {
       <h2 lang={item ? "mnw" : "en"}>{item?.title || "Nothing playing"}</h2>
       <p>{item?.podcast}</p>
       {status && <p role="status">{status}</p>}
+      {item && <EngagementControls id={item.id} title={item.title}/>}
       <Timeline/><PlayerControls/>
       <div className="expanded-tools">
         <Speed/><Sleep/>
@@ -151,6 +163,7 @@ export function AudioPlayer() {
       </div>
       <div className="expanded-tools"><Volume/></div>
       {queue && <Queue/>}
+      <GuestConsent/>
     </dialog>
   </section>;
 }

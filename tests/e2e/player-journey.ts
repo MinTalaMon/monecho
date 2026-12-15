@@ -79,7 +79,7 @@ export async function exercisePlayer(page:Page, guest:APIRequestContext, podcast
   await page.getByRole("navigation",{name:"Sidebar"}).getByText("Home",{exact:true}).click();
   await expect(main.getByRole("heading",{name:"Continue listening"})).toBeVisible();
   await page.reload();
-  await expect(player).toContainText(title);
+  await expect(player.locator(".episode-info")).toContainText(title);
   expect(await audio.evaluate((a:HTMLAudioElement)=>[a.paused,a.muted,a.playbackRate])).toEqual([true,true,1.5]);
   await button("Play").click();
   await expect.poll(position).toBeGreaterThan(3);
@@ -104,7 +104,7 @@ export async function exercisePlayer(page:Page, guest:APIRequestContext, podcast
   await dialog.getByLabel("Remove Evening stories").click();
   await page.keyboard.press("Escape");
   await button("Next episode").click();
-  await expect(player).toContainText("Long conversation");
+  await expect(player.locator(".episode-info")).toContainText("Long conversation");
   await expect.poll(position).toBeGreaterThan(0);
   let writes=0;
   await page.route("**/api/listening-history/"+next, route=>{
@@ -144,8 +144,8 @@ export async function exercisePlayer(page:Page, guest:APIRequestContext, podcast
   await button("Play").click();
   await expect.poll(position).toBeGreaterThan(0);
   await timeline.press("End");
-  await expect(player).toContainText("Long conversation");
-  await expect.poll(()=>audio.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+  await expect(player.locator(".episode-info")).toContainText("Long conversation");
+  await expect.poll(()=>audio.evaluate((a:HTMLAudioElement)=>!a.paused && a.currentTime>0 && a.readyState>=2)).toBe(true);
   await button("Pause").click();
   await button("Open queue").click();
   await dialog.getByRole("button",{name:"Clear queue"}).click();

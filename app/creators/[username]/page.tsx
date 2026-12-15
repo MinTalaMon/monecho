@@ -1,3 +1,4 @@
+import {ReportButton} from "@/components/community/controls";
 import { notFound } from "next/navigation";
 import { publicCreators, pageNumber, publishedShows } from "@/lib/catalog";
 import { SectionHeader, PodcastGrid, CreatorAvatar, Pagination } from "@/components/catalog/cards";
@@ -11,6 +12,7 @@ export default async function Creator(props: PageProps<"/creators/[username]">) 
     <CreatorAvatar creator={creator}/><div><h1 className="page-title">{creator.name}</h1>
     <p className="muted">@{creator.slug}</p></div></div>
     <p className="whitespace-pre-wrap">{creator.biography}</p>
+    <ReportButton target="creator" id={creator.id}/>
     <SectionHeader title="Published podcasts"/><PodcastGrid shows={shows.slice(0, 10)}/>
     <Pagination page={page} more={shows.length > 10} query={query}/></>;
 }

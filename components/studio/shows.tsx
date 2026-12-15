@@ -14,6 +14,7 @@ export function StudioShows({ shows, detail = false }: { shows: Podcast[]; detai
         <div className="muted"><strong className="capitalize">{show.status}</strong> · Updated {show.updated.toLocaleDateString("en-GB", { dateStyle: "medium" })}</div>
         <h2 lang="mnw"><Link href={href}>{show.title}</Link></h2>
         <p className="muted">{show.categories.map(item => item.name).join(", ") || "Uncategorized"} · Mon</p>
+        {show.status==="published" && <p className="muted">{show.followers} followers</p>}
         {detail && <p className="my-4 whitespace-pre-wrap">{show.description || "Add a description before publishing."}</p>}
         <div className="actions">
           {show.status !== "archived" && <Link className="pill outline-button" href={href + "/edit"}>Edit</Link>}

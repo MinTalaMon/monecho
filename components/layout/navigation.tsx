@@ -1,18 +1,19 @@
 "use client";
 
+import { NotificationBell } from "../community/notifications";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { SearchInput } from "../catalog/search-input";
 import Image from "next/image";
 import { useRef, useState, type ReactNode } from "react";
 import { House, Compass, Search, Library, Bookmark, History, UserRound, Settings, Users, Mic2,
-  Shield, Grid2X2, Bell, ChevronDown, Monitor, Moon, Sun, Check, type LucideIcon } from "lucide-react";
+  Shield, Grid2X2, Heart, ListMusic, ChevronDown, Monitor, Moon, Sun, Check, type LucideIcon } from "lucide-react";
 
 type Viewer = { name: string; image?: string | null; role: string } | null;
 type Item = [string, string, LucideIcon];
 const discover: Item[] = [["/", "Home", House], ["/explore", "Explore", Compass], ["/search", "Search", Search]];
 const library: Item[] = [["/library", "Library", Library], ["/library/following", "Following", Users],
-  ["/library/history", "Listening History", History], ["/library/saved", "Saved Episodes", Bookmark]];
+  ["/library/history", "Listening History", History], ["/library/saved", "Saved Episodes", Bookmark], ["/library/liked","Liked Episodes",Heart], ["/library/playlists","Playlists",ListMusic]];
 const profile: Item = ["/profile", "Profile", UserRound];
 const settings: Item = ["/settings", "Settings", Settings];
 
@@ -104,7 +105,7 @@ export function AppHeader({ viewer, theme }: { viewer: Viewer; theme: Theme }) {
     <div className="tools">
       <ThemeSwitcher initial={theme}/>
       {viewer ? <>
-        <Dropdown label="Notifications" trigger={<Bell size={20}/>}><p>Notifications will be available with community features.</p></Dropdown>
+        <NotificationBell/>
         <UserMenu viewer={viewer}/>
       </> : <>
         {path !== "/login" && <Link href="/login" className="login-link">Log in</Link>}

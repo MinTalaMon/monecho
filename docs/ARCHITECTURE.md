@@ -5,9 +5,17 @@ MonEcho uses one Next.js App Router project. The root layout reads the theme coo
 ```mermaid
 flowchart LR
     Browser --> Player[AudioProvider and one listener audio element]
+    Browser -->|Community actions and status| Community[Community Route Handler]
+    Community --> Session
+    Community --> Pool
     Player -->|Progress and history| History[Private history routes]
     History --> Session
     History --> Pool
+    Player -->|Playback samples| Analytics[Analytics Route Handler]
+    Analytics --> Session
+    Analytics --> Pool
+    Page --> Reports[Creator reports and CSV]
+    Reports --> Pool
     Player -->|Playback request| Episodes
     Browser -->|Navigation| Page[Shared layout and discovery pages]
     Page --> Catalog[Published or owner-scoped queries]
@@ -56,8 +64,55 @@ The root layout shares the sidebar, header, mobile dock and listener player acro
 
 - Explore and category detail share `Browse`. Their independent page and ep parameters preserve sort and category. Search, Explore and category detail default to 20 per list, configurable with SEARCH_PAGE_SIZE from 1 to 50. Studio, creator profiles and history retain ten. The twelve active topics fit on one listing. The homepage prioritizes topics with more public shows.
 - The carousel selects up to three published editorial choices in ascending featured order, then newest feature timestamp and stable ID. See [database maintenance](DATABASE.md#discovery). Recent shows omit featured and trending IDs on Home.
-- `lib/discovery.ts` aggregates seven days of positive progress with a matching duration using grouping sets for podcasts, episodes and creators. Each needs at least two distinct authenticated accounts. Order by distinct accounts, most recent update, then ID. Return at most five per group. No user IDs or listener counts are displayed. A history row can move or disappear. It establishes neither a play count nor time spent listening. With insufficient activity the interface keeps recent releases and lists creators by latest publication.
+- `lib/discovery.ts` ranks published shows, ready episodes and creators with at least two distinct qualified listeners in the last seven rolling days. Group by each entity and sort by distinct listeners, qualified plays, most recent qualification and ID. At most five appear per type. The current duration must match. Follower growth stays in Studio so a follow alone cannot push an episode into trending. With insufficient evidence, discovery keeps recent releases and lists creators by latest publication.
 - Home obtains the verified account from currentUser. Up to 20 recent positive, duration-matched, public history records supply categories. Candidates omit those shows and the IDs already presented. Only matching candidates receive the personalized heading. Rank by the strongest category weight, diversity within the first active category by slug, feature status, latest podcast or episode publication and ID. Without a match, use the same diversity and freshness ordering under Discover more podcasts. Empty sections are omitted. No listener features or history are persisted by discovery.
+
+## Creator analytics
+
+### Collection
+
+The listener controller observes its one native audio element. Studio previews never submit events. The first playing signal opens a random UUID session. A pause preserves it. A restart, new selection or natural end finishes it. Progress arrives roughly every 15 seconds while audio advances. Waiting, pause, rate change, seeking, resumption, switching, visibility changes, pagehide and teardown also provide checkpoints. A seek breaks continuity. Short samples queue in memory, up to 24 per request. Keepalive fetch retries a transient failure once with the same sequence numbers. Losing analytics can undercount a session. Playback, history and queue operation are independent.
+
+`POST /api/analytics/events` accepts a strict JSON body with session UUID, episode UUID and consecutive events carrying sequence, kind, position and elapsed milliseconds and playback rate. An 8 KiB cap, origin check, listener scope and verified account or guest proof precede writes. The single-server process limits total requests to 6,000 per minute with 120 per identity. The export budget is 60 requests per minute. Restarts reset budgets. No IP is recorded. Returns 204 on success or retry, 400 for malformed input, 403 for origin or guest denial, 404 for unavailable content, 409 for stale identities or sequence gaps, 413/415 for invalid bodies, 422 for impossible playback, 429 for throttling and 503 on service failure.
+
+PostgreSQL locks the public episode and parent, then the matching session. An existing sequence is ignored. A gap fails transactionally. Session state and raw samples commit together. Playback accepts only monotonic elapsed time within server session age plus 1.5 seconds of clock and network tolerance. The media clock can drift up to 350 ms beyond the rate-adjusted interval. Accepted active time is capped by both elapsed time and media movement divided by the prior playback rate. Paused or buffering intervals and seek jumps contribute zero. A union of half-open played intervals avoids double-counting repeated coverage. The first event crossing completion is flagged once. Rate changes use the previous rate for the interval they close.
+
+### Metrics and dates
+
+- A qualified play is one session with 30 active seconds, or 90% distinct coverage for audio shorter than 30 seconds. Completed sessions also require 95% distinct coverage. Completion rate divides completed by qualified sessions. No qualified sessions gives an unavailable rate and average.
+- Listening hours include all accepted active milliseconds divided by 3,600,000. Average duration divides qualified-session active seconds by qualified plays. Unique listeners count distinct qualified accounts and opted-in guest digests over the whole selection, separately for every chart bucket. Summing daily unique counts is invalid.
+- Each of ten segment bits marks actual overlap with a tenth of the media timeline. Estimated playback retention is the percentage of qualified sessions touching each segment once or more. The SQL returns no breakdown below five distinct qualified listeners for that episode and period. Playback does not establish attention.
+- Current follower totals count show memberships. New follows and unfollows count real state changes. Net growth is their difference. Existing follows have no invented history. Current published shows, publicly available episodes, likes, visible comments including replies, and saves are snapshots. Reports include the creator's own historical sessions even after unpublishing. Retention refers to relative segments across versions of an episode.
+- Use UTC calendar dates inclusive through the selected day, implemented with an exclusive next midnight. Sessions are attributed to their start date and follow events to their change date. Today is partial. The last 30 days are the default. Today, 7, 90, all retained time since installation and custom spans up to 1,830 days are supported. Group daily through 90 days, by Monday-based weeks through 365, then by month. The first bucket may be partial. The previous equal calendar span is omitted for all time or incomplete tracking. Zero baselines show new activity or no change. A negative baseline has no percentage comparison.
+
+### Access, reporting and privacy
+
+`/studio`, `/studio/analytics`, `/studio/analytics/podcasts/[id]` and `/studio/analytics/episodes/[id]` use the same server-side report and creator guard. Each query binds the verified user ID through the creator relationship, including for admins. Studio only receives aggregates. Indexed session facts and grouped follower changes support the report without reading the raw stream. Episode and podcast lists paginate by ten. The dropdown lists up to 100 podcasts, including the selected one. Additional shows are accessible through paginated podcast links.
+
+`GET /api/studio/analytics/export` takes the same range, from, to, podcast, episode and sort filters. It returns a UTF-8 CSV of the selection with overview, podcast and episode rows independent of table pagination. Invalid input returns 400, missing or insufficient roles 401/403, inaccessible resources 404 and more than 5,000 entries per type 422. Text fields are quoted, embedded quotes doubled and formula-leading text prefixed with an apostrophe. Only named aggregate columns are emitted. Responses are private and uncached.
+
+Guest listening works without analytics. An explicit opt-in in the expanded player stores a random UUID locally. The server derives a separate HMAC digest with BETTER_AUTH_SECRET. Clearing consent forgets the browser ID and stops future collection. It does not erase prior records. Set NEXT_PUBLIC_GUEST_ANALYTICS=off and rebuild to disable the option. Guest Global Privacy Control and Do Not Track signals suppress reporting. Distinct browsers, clearing storage, sign-in transitions and key rotation can overcount people. No fingerprint, precise location or advertising identifier is collected. Browser reports cannot prove human attention or fully prevent deliberate falsification. Blocked requests, connectivity, rounded media duration and background throttling can affect estimates.
+
+See [maintenance and retention](DATABASE.md#creator-analytics) and [verification](../README.md#try-creator-analytics).
+
+## Community
+
+Public pages use the existing catalog and player. A CommunityProvider scoped to the current verified account batches visible card IDs, shares counts and states among duplicate cards and the expanded player, updates only after successful writes and rechecks the changed item. Guests see counts and are directed to login for actions. Server-rendered lists refresh after changes without reloading the document. All API replies are private and no-store.
+
+### HTTP contract
+
+- `GET /api/community?view=status&show=…&episode=…` accepts repeated UUIDs (100 per kind maximum). Public counts come from indexed follow and like rows. Active and saved flags are scoped to the verified viewer. Only published shows and ready public episodes qualify.
+- `GET /api/community?view=lists&page=1` returns private picker IDs and titles. The inbox and unread views return the current recipient's notifications or just the count. Pages are 1–10,000 with ten items and an extra row for the next link.
+- `POST /api/community` consumes a strict JSON command, capped at 16 KiB. The handler checks the configured origin and verified session. An optional X-Listener header detects stale tabs. User IDs and roles come exclusively from the session. Invalid commands return 400, missing sessions 401, disallowed origins or roles 403, inaccessible resources 404, state conflicts 409, oversized or unsupported bodies 413 or 415, exhausted limits 429 and service failures 503. Database errors are kept out of responses.
+- `follow`, `like` and `save` accept id and active. The desired boolean makes retries safe. The following feed includes first releases since the current follow. Library reads always bind the account ID and check current publication. Listening progress remains in the separate history service.
+- `comment` takes the episode id, content, a requestId UUID and optional parent. A reply to a reply is stored against the same root and the direct recipient gets the alert. Top-level pages show ten threads and preview three chronological replies per thread. The thread link opens ten replies per page. Newest and oldest order roots, with IDs breaking ties. Plain text is rendered through React. Public author data comprises the display name and avatar. `editComment` and `deleteComment` require authorship. A deleted root remains only while visible replies exist.
+- `hide` and `restore` require creator or admin role and ownership of the parent show. Only the creator who hid a comment can restore it. Hidden threads are excluded from public counts and results. Studio shows the owner's published episode comments and community totals. Reports do not change visibility. `report` accepts a target type, id, one of eight reasons and optional details. No public reporter lookup or administrator workflow is included.
+- `createList` accepts title, description and optionally the first episode. `editList`, `deleteList`, `addEntry`, `removeEntry` and `moveEntry` use the owned playlist ID. Addition uses an episode ID. Removal and movement use the private entry ID. A move accepts direction −1 or 1. Only available tracks contribute to duration or playback. Play all starts the ordered selection on the existing audio element. Add to queue skips existing IDs and declines the entire addition if it would overflow. Queue additions wait until local restoration finishes.
+- `read`, `readAll` and `dismiss` update only the session's inbox. The header checks on navigation and visibility changes and polls while visible. The notification page uses the same interval. A missing publication, hidden discussion or deleted comment prevents its ordinary notification from appearing. A hide decision remains visible to the affected author without comment text. A notification link opens the published show, episode or thread. No email or push delivery is involved.
+
+### Transactions and limits
+
+The service uses one checked-out PostgreSQL connection per mutation. A per-user counter row serializes requests with limits of 120 successful community actions, 12 new or edited comments and five reports per minute. Failed transactions roll back counters and writes together. Visibility locks protect publication transitions. Comment and playlist row locks serialize moderation and ordering. The release trigger and recipient catch-up use the same event key. Follow notifications use one key per actor and podcast to avoid repeated unfollow and refollow alerts. Comments and moderation decisions use their record IDs. Self-notifications are skipped. See [community data](DATABASE.md#community).
 
 ## Shared audio lifecycle
 

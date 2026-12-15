@@ -1,3 +1,5 @@
+import {exerciseAnalytics} from "./analytics-journey";
+import {exerciseCommunity} from "./community-journey";
 import { expect, type Page, type APIRequestContext } from "@playwright/test";
 import type pg from "pg";
 import { silentMP3 } from "../mp3";
@@ -144,6 +146,8 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
   await page.goto("/studio");
   await expect(page.locator(".episode-counts strong")).toHaveText(["1","1","0","0","0"]);
   await exercisePlayer(page,guest,podcast,showPath,draft.id,title);
+  await exerciseCommunity(page,guest,db,podcast,showPath,draft.id,title);
+  await exerciseAnalytics(page,guest,db,podcast,draft.id,title,foreign);
   expect((await action("unpublish")).status()).toBe(200);
   expect((await guest.get(playback)).status()).toBe(404);
   expect((await action("archive")).status()).toBe(200);

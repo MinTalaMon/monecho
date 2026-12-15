@@ -1,3 +1,4 @@
+import {EngagementControls} from "../community/controls";
 import { TrackButton, TrackProgress } from "@/components/player/buttons";
 import { trackOf } from "@/lib/listening";
 import Image from "next/image";
@@ -25,7 +26,10 @@ export function EpisodeList({ items }: { items: Episode[] }) {
       <EpisodeInfo item={item}/>
       <TrackProgress track={trackOf(item)}/>
     </div></Link>
-    <TrackButton track={trackOf(item)}/>
+    <div className="row-tools">
+      <TrackButton track={trackOf(item)}/>
+      <EngagementControls id={item.id} title={item.title}/>
+    </div>
   </article>);
 }
 
@@ -40,6 +44,8 @@ export function StudioEpisodes({ items, detail = false }: { items: Episode[]; de
         <h2 lang="mnw"><Link href={path}>{item.title}</Link></h2>
         <EpisodeInfo item={item}/>
         <p className="muted"><strong className="capitalize">{item.status}</strong> · Audio {item.audio} · Updated {date(item.updated)}</p>
+        {item.status==="published" && item.parent==="published" && <Link className="muted underline" href={"/studio/comments?episode="+item.id}>
+          {item.likes} likes · {item.comments} comments</Link>}
         {item.parent !== "published" && <p className="muted">Podcast {item.parent} · Hidden from listeners</p>}
         {detail && <>
           <p lang="mnw" className="my-3 whitespace-pre-wrap">{item.description}</p>

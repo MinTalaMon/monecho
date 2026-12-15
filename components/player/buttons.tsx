@@ -27,8 +27,8 @@ export function TrackButton({ track, variant="row" }: {track:Track; variant?:"ro
     {variant!=="row" && <button className="track-icon" aria-label={"Restart "+track.title} title="Restart episode"
       onClick={()=>player.select(track,true)}><RotateCcw size={19}/></button>}
     {!current && <>
-      <button className="track-icon" aria-label={"Play next "+track.title} title="Play next" onClick={()=>player.add(track,true)}><ListEnd size={20}/></button>
-      <button className="track-icon" aria-label={"Add to queue "+track.title} title="Add to queue" onClick={()=>player.add(track)}><ListPlus size={21}/></button>
+      <button className="track-icon" disabled={state.restoring} aria-label={"Play next "+track.title} title="Play next" onClick={()=>player.add(track,true)}><ListEnd size={20}/></button>
+      <button className="track-icon" disabled={state.restoring} aria-label={"Add to queue "+track.title} title="Add to queue" onClick={()=>player.add(track)}><ListPlus size={21}/></button>
     </>}
   </div>;
 }

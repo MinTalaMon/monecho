@@ -39,3 +39,11 @@ Creator Studio uses the same shell, field labels, primary buttons and focus ring
 ## Discovery controls
 
 Use a single search field on the search page. Elsewhere the desktop header provides quick search. Keep the combobox focused as arrow keys move the active option. Enter opens that suggestion and Escape dismisses the list. Put the result type, category and order in the URL. Mixed results use rows in rank order. Single-type tabs use the existing grids and episode list. Category cards pair a Lucide symbol with the topic name, real counts and an optional description. Creator previews include public details and the latest title. On phones, stack detailed cards and keep the Explore category strip horizontally scrollable within the page.
+
+## Community
+
+Use compact Lucide controls on episode rows and text labels on detail pages. Pair pressed states with accessible action names and actual counts. Keep play and community buttons outside content links. Reserve at least 44 px for touch actions. The same controls appear in the expanded player. Use native modal dialogs with a visible close button for reporting and playlist selection. Confirm destructive actions. Show a private label, available duration and ordered move controls on playlists. Indent replies once. Use the text Unread alongside the yellow indicator. Keep errors close to the affected action.
+
+## Studio analytics
+
+Use yellow for the qualified plays tile, existing card and border tokens for supporting metrics and the high-contrast ring colour for chart marks. Show the UTC date range, comparison availability and current totals separately. Keep an em dash for undefined averages. Use responsive Recharts charts with a single labelled series, keyboard support, tooltips and expandable numeric values. No chart animation is required. Put wide episode tables inside a labelled, keyboard-focusable scroll region. On small screens use two metric columns and stacked filters and charts. Suppress retention when fewer than five distinct listeners qualify.

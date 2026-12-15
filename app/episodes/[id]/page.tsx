@@ -1,3 +1,6 @@
+import {Suspense} from "react";
+import {EngagementControls,ReportButton} from "@/components/community/controls";
+import {Discussion} from "@/components/community/discussion";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,9 +25,13 @@ export default async function EpisodePage(props: PageProps<"/episodes/[id]">) {
         <TrackProgress track={trackOf(item)}/>
         <div className="my-4"><TrackButton track={trackOf(item)} variant="detail"/></div>
         <p className="whitespace-pre-wrap" lang="mnw">{item.description}</p>
-        <div className="actions"><ShareButton/></div>
+        <EngagementControls id={item.id} title={item.title} detail/>
+        <div className="actions"><ShareButton/><ReportButton id={item.id} target="episode"/></div>
       </div>
     </section>
+    <Suspense fallback={<p role="status">Loading comments…</p>}>
+      <Discussion episode={item.id} query={await props.searchParams}/>
+    </Suspense>
     <SectionHeader title="More from this podcast"/>
     {related.length ? <EpisodeList items={related.slice(0,4)}/> : <p className="muted">No other episodes yet.</p>}
   </>;

@@ -8,7 +8,7 @@ export type Category = { id: string; name: string; slug: string };
 export type PublicCreator = Creator & { id: string; shows: number; latest: string };
 export type Topic = Category & { description: string; shows: number; episodes: number };
 export type Podcast = {
-  latest: Track | null; id: string; title: string; slug: string; description: string; language: string;
+  followers?: number; latest: Track | null; id: string; title: string; slug: string; description: string; language: string;
   status: Status; updated: Date; art: string | null; creator: string; username: string; categories: Category[];
 };
 export type Query = Record<string, string | string[] | undefined>;
@@ -68,7 +68,8 @@ async function selectShows({ ids, featured, sort: order, limit=10, q = "", categ
     featured ? "p.featured_order, p.featured_at DESC" : ids ? "array_position($9,p.id)" :
     order==="alphabetical" ? "p.title_key" : order==="oldest" ? "p.published_at" : "p.published_at DESC";
   const result = await getPool().query<Podcast>(`
-    SELECT p.id, p.title, p.slug, p.description, p.status, p.language, p.updated_at AS updated,
+    SELECT ${owner ? "(SELECT count(*)::int FROM podcast_follows WHERE podcast_id=p.id) AS followers," : ""}
+      p.id, p.title, p.slug, p.description, p.status, p.language, p.updated_at AS updated,
       c.display_name AS creator, c.slug AS username,
       (SELECT row_to_json(latest) FROM (
         SELECT ${trackFields} FROM episodes e WHERE e.podcast_id=p.id AND ${publicEpisode}

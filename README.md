@@ -2,7 +2,7 @@
 
 **The Voice of Mon People**
 
-MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio, private artwork and MP3 storage, a persistent podcast player with private listening history, verified email/password accounts, private profiles, role-protected pages, a database readiness endpoint and SQL migrations.
+MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio with private analytics, private artwork and MP3 storage, a persistent podcast player with private listening history, verified email/password accounts, private profiles, role-protected pages, a database readiness endpoint and SQL migrations.
 
 ## Run locally
 
@@ -25,6 +25,27 @@ Open [the local app](http://localhost:3000). To serve the production build local
 4. With storage configured, add a description, at least one active category and a square cover. Save, publish and open **View public page** in a private window. Check the creator, category, homepage, Explore, search and episode section. Replace the cover and check the new image.
 5. Unpublish or archive, confirm, then reload the public page and image in the private window. Both should return 404. Restore returns the show to draft. Verify another creator cannot open the owner's Studio edit URL.
 
+## Try creator analytics
+
+Use `npm run db:migrate`, then `npm run dev`. A new installation has no listening statistics. Publish an episode in Studio and use a separate listener account for playback. Keep the private bucket and account setup described below.
+
+1. Play at least 30 active seconds. For a shorter episode, play at least 90% of its audio. Pause, seek, change speed and resume. Seeking straight to the end should not qualify. Playback checkpoints usually arrive every 15 seconds or on pause.
+2. Open [Creator Studio](http://localhost:3000/studio) and [Analytics](http://localhost:3000/studio/analytics). Select a podcast and period, inspect the UTC dates, sort episode performance and open the episode. Try keyboard navigation and the chart's View values disclosure. Five distinct qualified listeners are required before retention appears.
+3. Follow and unfollow the show. Check current followers, new follows, losses and net growth. Download Export CSV and compare the totals against the selection. Another creator should receive no data at the same resource-specific URL.
+4. As a guest, expand the player to enable or disable sharing playback for statistics. Collection starts only after consent. To disable the option, set NEXT_PUBLIC_GUEST_ANALYTICS=off and rebuild. The listener can still play, queue and resume.
+5. Review [metric definitions and limitations](docs/ARCHITECTURE.md#creator-analytics). Preview [retention maintenance](docs/DATABASE.md#creator-analytics) with `npm run analytics:cleanup`. No scheduler runs automatically.
+
+## Try community features
+
+Run `npm run db:migrate` and `npm run dev`. Use two verified accounts in separate browser profiles, a creator with a published show and a listener. The database starts without artificial engagement. Use [Studio setup](#try-the-catalog-and-creator-studio) and [episode setup](#try-episode-management) first if needed.
+
+1. Follow a show in Explore. Open [Following](http://localhost:3000/library/following), search by title or creator, change sorting and inspect the latest episode. Publish another episode from the creator account. Check the listener's Home feed and notifications. Editing or republishing the same release should produce no second alert.
+2. Like and save an episode. Check [Liked Episodes](http://localhost:3000/library/liked), [Saved Episodes](http://localhost:3000/library/saved) and the expanded player. Remove a save and verify that the liked state is independent.
+3. Post a plain text comment such as `ယေန်သၞာၚ်မန်`. Edit it and reply from the other account. Reply again to check thread depth. In [Studio comments](http://localhost:3000/studio/comments), filter by show and episode, hide and restore a comment. Delete a parent as the author and check its replies remain. Use Report on a comment, creator, show or episode. Repeating an open report should show an error.
+4. Use Add to playlist on a published episode. Create a private playlist, add another episode and open [Playlists](http://localhost:3000/library/playlists). Rename it, move entries with the arrows and try Play all and Add to queue. The limit is 50 entries, matching the global queue. A second account should see no playlist at the private URL. Unpublish a track to check that the list shows an unavailable entry without its title. Remove the entry or delete the playlist with confirmation.
+5. Open the bell or [Notifications](http://localhost:3000/notifications). Check unread counts, individual read, mark all and deletion. The default visible-tab check interval is 60 seconds. Hidden tabs suspend checking. A new release reaches up to 100 followers immediately and remaining eligible listeners collect alerts on inbox checks.
+6. Optional build-time settings in `.env.example` are `NEXT_PUBLIC_COMMENT_LIMIT` (default and maximum 2,000) and `NEXT_PUBLIC_NOTIFICATION_SECONDS` (default 60, range 30–3,600). Rebuild after changing these settings. The [community API and permissions](docs/ARCHITECTURE.md#community) and [schema](docs/DATABASE.md#community) describe limits and privacy.
+
 ## Try search and discovery
 
 Run `npm run db:migrate` on UTF-8 PostgreSQL and start `npm run dev`. No search extension or external service is required. The optional server setting `SEARCH_PAGE_SIZE` accepts 1–50 and defaults to 20.
@@ -32,7 +53,7 @@ Run `npm run db:migrate` on UTF-8 PostgreSQL and start `npm run dev`. No search 
 1. Open [Search](http://localhost:3000/search) and type `Mon Cult`. Wait for suggestions. Use arrows and Enter to open Mon Culture, or Escape to dismiss. Search `ဘာသာမန်` or a mixed phrase from a published title. Marks and literal punctuation are preserved. New databases contain categories but no shows.
 2. Switch tabs, select a category and sort, then Apply. Copy the URL or use Back. Clear the query, repeat a recent term and remove individual entries or clear the list. Recent searches stay in this browser profile.
 3. Open [Explore](http://localhost:3000/explore) and [Categories](http://localhost:3000/categories). Check descriptions and counts, filter shows, sort episodes and queue or play one. Move to another page and verify playback continues. Unpublish the parent in Studio and refresh the guest view. Its shows, episodes and suggestions should disappear.
-4. To check an editorial selection use the [administrator procedure](docs/DATABASE.md#editorial-maintenance). Two different signed-in accounts with positive saved positions in the last seven days can qualify a show for trending. Home recommends additional published shows in recently heard categories when available. The [architecture](docs/ARCHITECTURE.md#discovery) describes eligibility and privacy.
+4. To check an editorial selection use the [administrator procedure](docs/DATABASE.md#editorial-maintenance). Two distinct listeners with qualified plays in the last seven days can qualify a show for trending. Home recommends additional published shows in recently heard categories when available. The [architecture](docs/ARCHITECTURE.md#discovery) describes eligibility and privacy.
 5. For repeatable test data use a fresh dedicated TEST_DATABASE_URL as described under Verification. Set `$env:MEASURE_DISCOVERY="1"` and run `npm run test:db -- --reporter=verbose --silent=false` to include the SQL performance sample. The measurement transaction rolls back. The integration suite otherwise retains its test records for Playwright. Never point it at the application database.
 
 ## Private Cloudflare R2 storage
@@ -133,10 +154,10 @@ With email credentials missing, email-producing requests return HTTP 503. Regist
 | --- | --- |
 | `npm run lint` | Next.js and TypeScript ESLint rules |
 | `npm run typecheck` | Generated route types and strict TypeScript |
-| `npm test` | Connection URL validation, health route contract, profile validation, image decoding, FFprobe, completion rules, search validation and request limits |
-| `npm run test:db` | Concurrent migrations, repeat runs, health, ownership, pagination, history ordering, deletion, privacy, category validation, Mon search, discovery visibility, ranking, recommendations and upload limits against a fresh test database |
+| `npm test` | Connection URL validation, health route contract, profile validation, image decoding, FFprobe, completion rules, search validation, community commands, playback analytics, UTC comparisons, CSV safety and request limits |
+| `npm run test:db` | Concurrent migrations, repeat runs, health, ownership, pagination, history ordering, deletion, privacy, category validation, Mon search, discovery visibility, ranking, recommendations, concurrent community writes, notification batching, moderation, playback ingestion, reporting, follow events and upload limits against a fresh test database |
 | `npm run build` | Production compilation and static rendering |
-| `npm run test:e2e` | Responsive discovery, delayed suggestions, recent terms, search playback, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and accounts, podcast management, playback, mobile touch emulation, queue, resume and sleep timers with a dedicated database |
+| `npm run test:e2e` | Responsive discovery, delayed suggestions, recent terms, search playback, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and accounts, podcast management, playback, mobile touch emulation, queue, resume, sleep timers, community journeys, guest consent, analytics and chart rendering with a dedicated database |
 | `npm audit` | Published dependency advisories |
 
 Ensure FFprobe is discoverable before running unit and browser tests. Vitest reads the process environment, so export `FFPROBE_PATH` there if the binary is outside PATH and `.tools`. For the database integration test, point the process variable `TEST_DATABASE_URL` at a **fresh, dedicated test database**. The test applies the migration ledger and leaves it in place. The test does not read this variable from `.env.local`.

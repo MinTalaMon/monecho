@@ -31,8 +31,8 @@ export async function checkDiscovery(client:pg.Client,owner:string,other:string,
   expect((await publicCreators())[0]).toMatchObject({shows:1,latest:title});
   expect((await publishedShows({featured:true}))[0].id).toBe(show);
   const trends=await activity();
-  expect(trends.popular).toBe(true);
-  expect(trends.tracks.map(x=>x.id)).toEqual([id]);
+  expect(trends.popular).toBe(false);
+  expect(trends.tracks).toEqual([]);
   expect((await activity("business")).shows).toEqual([]);
   await client.query("UPDATE listening_history SET last_listened_at=now()-interval '8 days' WHERE user_id=$1",[other]);
   expect((await activity()).shows).toEqual([]);

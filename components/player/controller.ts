@@ -1,14 +1,15 @@
+import { PlaybackAnalytics } from "./analytics";
 import { queueLimit, saveInterval, speeds, trackOf, type Track } from "@/lib/listening";
 import { ListenerHistory, readLocal, Snapshot, validId, writeLocal } from "./history";
 import { metadata, registerMediaActions, syncMedia } from "./media-session";
 
 type State = {
-  queue:Track[]; index:number; playing:boolean; loading:boolean; buffering:boolean; error:string;
+  restoring:boolean; queue:Track[]; index:number; playing:boolean; loading:boolean; buffering:boolean; error:string;
   speed:number; volume:number; muted:boolean; volumeSupported:boolean;
   sleep:number | "end" | null; notice:string;
 };
 const initial:State = {
-  queue:[],index:-1,playing:false,loading:false,buffering:false,error:"",
+  restoring:true,queue:[],index:-1,playing:false,loading:false,buffering:false,error:"",
   speed:1,volume:0.75,muted:false,volumeSupported:true,sleep:null,notice:"",
 };
 const empty = { position:0,duration:0,buffered:0 };
@@ -17,6 +18,7 @@ export class PlayerController {
   readonly state = new Snapshot<State>(initial);
   readonly clock = new Snapshot(empty);
   readonly remaining = new Snapshot(0);
+  readonly analytics: PlaybackAnalytics;
   readonly history: ListenerHistory;
   private queueKey:string;
   private audio!:HTMLAudioElement;
@@ -37,6 +39,7 @@ export class PlayerController {
   constructor(scope:string) {
     this.queueKey = "queue:"+scope;
     this.history = new ListenerHistory(scope);
+    this.analytics = new PlaybackAnalytics(scope);
   }
   get current() { const {queue,index} = this.state.read(); return queue[index]; }
   private patch(update:Partial<State>) { this.state.set({...this.state.read(),...update}); }
@@ -58,6 +61,7 @@ export class PlayerController {
     this.patch({speed,volume:audio.volume,muted:audio.muted,volumeSupported});
     const controller = new AbortController();
     const options = {signal:controller.signal};
+    this.analytics.attach(audio,()=>this.current,controller.signal);
     const on = (event:string, callback:()=>void) => audio.addEventListener(event,callback,options);
     on("loadedmetadata",()=>{
       if (!this.current || !this.source) return;
@@ -69,6 +73,7 @@ export class PlayerController {
     on("playing",()=>{
       if (!this.intent || this.checkSleep()) { audio.pause(); return; }
       this.started = true;
+      this.analytics.playing();
       this.lastSave = Date.now();
       this.patch({playing:true,loading:false,buffering:false,error:""});
       syncMedia(audio);
@@ -94,6 +99,7 @@ export class PlayerController {
     on("ratechange",()=>this.preferences());
     on("ended",()=>{
       if (!audio.ended) return;
+      this.analytics.end();
       this.save(true);
       this.started = this.intent = false;
       this.patch({playing:false,loading:false,buffering:false});
@@ -117,7 +123,9 @@ export class PlayerController {
       seekbackward:d=>this.skip(-(d.seekOffset ?? 15)),seekforward:d=>this.skip(d.seekOffset ?? 30),
       seekto:d=>{ if (d.seekTime!==undefined) this.seek(d.seekTime); },
     });
-    void this.restore(controller.signal);
+    void this.restore(controller.signal).finally(()=>{
+      if (!controller.signal.aborted) this.patch({restoring:false});
+    });
     return ()=>{
       controller.abort();
       this.session++;
@@ -160,6 +168,21 @@ export class PlayerController {
     this.patch({notice:message});
     this.noticeTimer = window.setTimeout(()=>this.patch({notice:""}),3500);
   }
+  playlist(tracks:Track[],play:boolean) {
+    if (!tracks.length) return;
+    if (play) {
+      this.save();
+      this.analytics.end();
+      this.setQueue(tracks);
+      this.select(tracks[0]);
+      return;
+    }
+    const queue=this.state.read().queue;
+    const extra=tracks.filter(item=>!queue.some(t=>t.id===item.id));
+    if (queue.length+extra.length>queueLimit) return this.notify("Not enough queue space. Remove episodes first.");
+    this.setQueue([...queue,...extra],this.current?.id);
+    this.notify(extra.length ? "Added "+extra.length+" to queue" : "Already in queue");
+  }
   add(track:Track, next=false) {
     const current = this.current?.id;
     if (track.id===current) return this.notify("Already selected.");
@@ -189,6 +212,7 @@ export class PlayerController {
   select(item:Track, restart=false, automatic=false) {
     if (this.current?.id===item.id && !restart) { this.toggle(); return; }
     this.save();
+    this.analytics.end();
     const {queue,index} = this.state.read();
     const list = [...queue];
     if (!list.some(t=>t.id===item.id)) {
@@ -318,6 +342,7 @@ export class PlayerController {
       this.clock.set({...this.clock.read(),position:value});
       return;
     }
+    this.analytics.beforeSeek();
     try { this.audio.currentTime=value; this.tick(); }
     catch { this.notify("Can’t seek yet. Try again when audio loads."); }
   }

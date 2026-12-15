@@ -1,3 +1,4 @@
+import {libraryEpisodes} from "@/lib/community/library";
 import { ListeningHistory } from "@/components/player/history-list";
 import { publishedEpisodes } from "@/lib/episodes";
 import { EpisodeList } from "@/components/episodes/list";
@@ -20,6 +21,7 @@ export default async function Home() {
   const highlights = [...spotlight,...trending];
   const recent = shows.filter(show=>!highlights.some(item=>item.id===show.id)).slice(0,5);
   const picks = shows.length ? await recommendations(user?.id ?? null,[...highlights,...recent].map(show=>show.id)) : null;
+  const fromFollowing=user ? await libraryEpisodes(user.id,"feed") : null;
   const browse = [...topics].sort((a,b)=>b.shows-a.shows).slice(0,6);
   return <>
     <h1 className="sr-only">The Voice of Mon People</h1>
@@ -33,6 +35,7 @@ export default async function Home() {
         </div>
       </section>}
     <ListeningHistory compact/>
+    {!!fromFollowing?.items.length && <><SectionHeader title="New from podcasts you follow" href="/library/following?tab=feed"/><EpisodeList items={fromFollowing.items.slice(0,4)}/></>}
     {!!trending.length && <><SectionHeader title="Trending podcasts"/><PodcastGrid shows={trending}/></>}
     {(recent.length>0 || !shows.length) && <>
       <SectionHeader title="Recently published" href="/explore"/>

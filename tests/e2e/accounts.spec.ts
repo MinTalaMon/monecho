@@ -6,7 +6,7 @@ import { exerciseStudio } from "./studio-journey";
 
 test("guests are redirected from every private page", async ({ page }) => {
   test.setTimeout(90_000);
-  for (const path of ["/profile", "/profile/edit", "/settings", "/studio", "/admin", "/library", "/library/history", "/library/following", "/library/saved", "/become-creator", "/studio/podcasts", "/studio/profile"]) {
+  for (const path of ["/profile", "/profile/edit", "/settings", "/studio", "/admin", "/library", "/library/history", "/library/following", "/library/saved", "/library/liked", "/library/playlists", "/notifications", "/studio/comments", "/studio/analytics", "/become-creator", "/studio/podcasts", "/studio/profile"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
   }
@@ -14,7 +14,7 @@ test("guests are redirected from every private page", async ({ page }) => {
 
 test("verified listener account from registration through recovery and logout", async ({ page, request }) => {
   test.skip(!process.env.TEST_DATABASE_URL, "Requires a dedicated migrated test database.");
-  test.setTimeout(180_000);
+  test.setTimeout(260_000);
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   const email = `listener-${randomUUID()}@example.test`;
   const password = randomUUID();
@@ -106,6 +106,7 @@ test("verified listener account from registration through recovery and logout", 
       await page.goto(path);
       await expect(page.getByRole("main").getByRole("alert")).toContainText("does not have access");
     }
+    expect((await page.request.get("/api/studio/analytics/export")).status()).toBe(403);
     await exerciseStudio(page, request, db, profile.rows[0].user_id, otherId);
     await page.goto("/studio");
     await expect(page.getByRole("heading", { name: "Creator Studio" })).toBeVisible();
