@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import type { Category, Podcast } from "@/lib/catalog";
-import { artworkTypes, maxArtwork } from "@/lib/validations/podcast";
+import { artworkTypes, maxArtwork } from "@/lib/form-options";
 
 export function PodcastForm({ show, categories, storage }: { show?: Podcast; categories: Category[]; storage: boolean }) {
   const router = useRouter();
@@ -52,7 +52,7 @@ export function PodcastForm({ show, categories, storage }: { show?: Podcast; cat
     upload.send(form);
   }
   const image = preview || show?.art;
-  return <form onSubmit={submit} className="studio-form" aria-busy={progress !== null}>
+  return <form method="post" onSubmit={submit} className="studio-form" aria-busy={progress !== null}>
     <Field label="Podcast title" name="title" required maxLength={150} defaultValue={show?.title}/>
     <label>Description<textarea className={fieldClass} rows={5} name="description" maxLength={4000} defaultValue={show?.description}/></label>
     <label>Content language<select name="language" className={fieldClass}><option value="mnw">Mon</option></select></label>

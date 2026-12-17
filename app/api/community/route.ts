@@ -1,6 +1,7 @@
+import {operationalFailure} from "@/lib/log";
 import {z} from "zod";
 import {currentUser,requireUser} from "@/lib/session";
-import {jsonBody} from "@/lib/history-request";
+import {jsonBody} from "@/lib/json-body";
 import {listenerScope} from "@/lib/history";
 import {InputError} from "@/lib/input-error";
 import {commandSchema} from "@/lib/community/schema";
@@ -47,6 +48,7 @@ async function handle(request:Request) {
       default: throw new InputError("Unknown view.");
     }
   } catch(error) {
+    if(!(error instanceof InputError))operationalFailure("community",error);
     return error instanceof InputError ? json({error:error.message},error.status) :
       json({error:"Community features are temporarily unavailable. Please retry."},503);
   }

@@ -1,3 +1,4 @@
+import {checkAdmin} from "./admin";
 import {checkAnalytics} from "./analytics";
 import {checkCommunity} from "./community";
 import { checkDiscovery } from "./discovery";
@@ -29,6 +30,7 @@ export async function checkHistory(client:pg.Client,owner:string,other:string,sh
   await changeHistory(other,id,{...event,position:50});
   await checkDiscovery(client,owner,other,show,id);
   await checkAnalytics(client,owner,other,show,id);
+  await checkAdmin(client,owner,other,show,id);
   await changeHistory(owner,id);
   expect(await changeHistory(owner,id,event)).toEqual({saved:false});
   expect((await lookupTracks(owner,[id]))[0].progress).toBeNull();

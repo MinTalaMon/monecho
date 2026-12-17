@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Surface } from "@/components/layout/surface";
 import {CommunityProvider} from "@/components/community/provider";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -22,16 +24,23 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const viewer = user && { name: user.name, role: user.role, image: user.image };
   return <html lang="en" data-theme={theme}><body>
     <a href="#content" className="skip">Skip to content</a>
+    <Surface listener={
     <CommunityProvider key={scope} scope={scope}>
     <AudioProvider key={scope} scope={scope}>
       <AppSidebar role={user?.role}/>
       <div className="workspace">
         <AppHeader viewer={viewer} theme={theme}/>
         <main id="content" tabIndex={-1}>{children}</main>
+        <footer><nav aria-label="Policies and support">
+          <Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/community-guidelines">Community guidelines</Link>
+          <Link href="/copyright">Copyright</Link><Link href="/contact">Contact</Link>
+        </nav></footer>
       </div>
       <MobileNavigation/>
       <AudioPlayer/>
     </AudioProvider>
-    </CommunityProvider>
+    </CommunityProvider>}>
+      {children}
+    </Surface>
   </body></html>;
 }

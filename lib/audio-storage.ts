@@ -15,6 +15,10 @@ export const playbackTTL = 300;
 const ContentType = "audio/mpeg";
 
 export async function signAudio(Key: string, size?: number) {
+  const prefix=size===undefined?"audio/":"incoming/";
+  if(!Key.startsWith(prefix) || !/^[0-9a-f-]{36}\.mp3$/.test(Key.slice(prefix.length)) ||
+    (size!==undefined && (!Number.isSafeInteger(size) || size<1 || size>maxAudioBytes)))
+    throw new InputError("Invalid media grant.");
   const { client, Bucket } = bucket();
   try {
     return size === undefined

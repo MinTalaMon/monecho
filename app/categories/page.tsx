@@ -1,7 +1,8 @@
+import {publicMetadata} from "@/lib/metadata";
 import { publicTopics } from "@/lib/catalog";
 import { CategoryCards } from "@/components/catalog/cards";
 
-export const metadata = { title: "Categories · MonEcho" };
+export function generateMetadata(){return publicMetadata("/categories","Categories · MonEcho","Browse podcasts by Mon language, history, culture and other topics.");}
 export default async function Categories() {
   const items = await publicTopics();
   return <><h1 className="page-title">Browse categories</h1>

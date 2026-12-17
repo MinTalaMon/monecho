@@ -1,6 +1,6 @@
 import {transaction,getPool} from "../db";
 import {InputError} from "../input-error";
-import {episodeSources,publicEpisode} from "../episodes";
+import {episodeSources,publicPodcast,publicEpisode} from "../episodes";
 import {charge,missing,visibleEpisode,visiblePodcast} from "./access";
 import {notify,mark} from "./notifications";
 import {lockComment,writeComment} from "./comments";
@@ -13,7 +13,7 @@ export async function engagement(user:string|null,shows:string[],episodes:string
     shows.length ? getPool().query<Engagement>(`SELECT p.id,count(f.id)::int AS count,
       coalesce(bool_or(f.user_id=$1),false) AS active
       FROM podcasts p LEFT JOIN podcast_follows f ON f.podcast_id=p.id
-      WHERE p.status='published' AND p.id=ANY($2) GROUP BY p.id`,[user,shows]) : null,
+      WHERE ${publicPodcast} AND p.id=ANY($2) GROUP BY p.id`,[user,shows]) : null,
     episodes.length ? getPool().query<Engagement>(`SELECT e.id,count(l.id)::int AS count,
       coalesce(bool_or(l.user_id=$1),false) AS active,
       EXISTS(SELECT 1 FROM bookmarks b WHERE b.user_id=$1 AND b.episode_id=e.id) AS saved
@@ -53,11 +53,11 @@ export function mutate(user:Actor,data:Command) {
         const {id,target}=data;
         if(target==="episode") await visibleEpisode(db,id);
         if(target==="podcast") await visiblePodcast(db,id);
-        if(target==="creator" && !(await db.query("SELECT id FROM podcasts WHERE creator_id=$1 AND status='published' LIMIT 1 FOR SHARE",[id])).rowCount) missing();
+        if(target==="creator" && !(await db.query(`SELECT id FROM podcasts p WHERE creator_id=$1 AND ${publicPodcast} LIMIT 1 FOR SHARE`,[id])).rowCount) missing();
         if(target==="comment") {
           const item=await lockComment(db,id);
           const ownHidden=item.status==="hidden" && item.hidden_by===actor && item.owner===actor;
-          if(!ownHidden && (item.status!=="visible" || (item.rootStatus && !["visible","deleted"].includes(item.rootStatus)))) missing();
+          if(!ownHidden && (item.status!=="visible" || (item.rootStatus && !["visible","deleted","removed"].includes(item.rootStatus)))) missing();
         }
         const result=await db.query(`INSERT INTO reports(reporter_id,target_type,podcast_id,episode_id,creator_id,comment_id,reason,description)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,

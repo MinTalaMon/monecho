@@ -72,14 +72,14 @@ test("theme disclosure uses keyboard and remembers the selection", async ({ page
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Dark" }).click();
   await page.reload();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(18, 18, 18)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(20, 20, 18)");
   await theme.click();
   await page.getByRole("button", { name: "Light" }).click();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 250, 250)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 248, 243)");
   await theme.click();
   await page.getByRole("button", { name: "System" }).click();
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(18, 18, 18)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(20, 20, 18)");
   await theme.click();
   await page.keyboard.press("Escape");
   await expect(theme).toBeFocused();

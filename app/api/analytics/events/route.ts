@@ -1,9 +1,10 @@
+import {operationalFailure} from "@/lib/log";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { batchSchema,record,type Identity } from "@/lib/analytics/events";
 import { currentUser } from "@/lib/session";
 import { listenerScope } from "@/lib/history";
-import { jsonBody } from "@/lib/history-request";
+import { jsonBody } from "@/lib/json-body";
 import { InputError } from "@/lib/input-error";
 import { budget } from "@/lib/search-limit";
 
@@ -41,6 +42,7 @@ export async function POST(request:Request) {
     await record(identity,parsed.data);
     return new Response(null,{status:204,headers});
   } catch(error) {
+    if(!(error instanceof InputError))operationalFailure("analytics",error);
     return Response.json({error:error instanceof InputError?error.message:"Reporting unavailable."},
       {status:error instanceof InputError?error.status:503,headers});
   }

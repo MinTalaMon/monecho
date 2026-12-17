@@ -1,3 +1,4 @@
+import {operationalFailure} from "./log";
 import { currentUser } from "./session";
 import { saveShow } from "./manage";
 import { maxArtwork, podcastSchema, InputError } from "./validations/podcast";
@@ -26,12 +27,13 @@ export async function readForm(request: Request) {
 }
 
 export async function savePodcastRequest(request: Request, id?: string) {
+  const json=(data:object,options:{status:number})=>Response.json(data,{...options,headers:{"Cache-Control":"private, no-store"}});
   try {
     const origin = new URL(process.env.BETTER_AUTH_URL ?? "").origin;
     if (request.headers.get("origin") !== origin) throw new InputError("Invalid request origin.", 403);
     const user = await currentUser();
     if (!user) throw new InputError("Log in to continue.", 401);
-    if (!["creator", "admin"].includes(user.role)) throw new InputError("Creator access required.", 403);
+    if (user.publishing==="suspended" || !["creator", "admin"].includes(user.role)) throw new InputError("Creator access required.", 403);
     if (id !== undefined && !z.uuid().safeParse(id).success) throw new InputError("Podcast not found.", 404);
     const form = await readForm(request);
     const data = podcastSchema.safeParse({ ...Object.fromEntries(form), categories: form.getAll("categories") });
@@ -39,9 +41,10 @@ export async function savePodcastRequest(request: Request, id?: string) {
     const art = form.get("artwork");
     if (art !== null && !(art instanceof File)) throw new InputError("Invalid artwork.");
     const saved = await saveShow(user.id, id, data.data, art && (art.size || art.name) ? art : undefined);
-    return Response.json({ id: saved }, { status: id ? 200 : 201 });
+    return json({ id: saved }, { status: id ? 200 : 201 });
   } catch (error) {
-    if (error instanceof InputError) return Response.json({ error: error.message }, { status: error.status });
-    return Response.json({ error: "We couldn’t save your podcast. Please try again." }, { status: 500 });
+    if (error instanceof InputError) return json({ error: error.message }, { status: error.status });
+    operationalFailure("catalog",error);
+    return json({ error: "We couldn’t save your podcast. Please try again." }, { status: 500 });
   }
 }

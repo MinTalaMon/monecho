@@ -24,7 +24,7 @@ export function StatusActions({ id, status }: { id: string; status: Status }) {
   const main = status === "archived" ? "restore" : status === "draft" ? "publish" : "unpublish";
   return <>
     <button className="pill primary" disabled={pending} onClick={() => apply(main)}>{pending ? "Saving…" : main[0].toUpperCase() + main.slice(1)}</button>
-    {status !== "archived" && <button className="pill outline-button" disabled={pending} onClick={() => apply("archive")}>Archive</button>}
+    {status !== "archived" && <button className="pill outline-button destructive" disabled={pending} onClick={() => apply("archive")}>Archive</button>}
     {error && <p className="feedback-error" role="alert">{error}</p>}
   </>;
 }

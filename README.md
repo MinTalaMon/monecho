@@ -2,7 +2,15 @@
 
 **The Voice of Mon People**
 
-MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio with private analytics, private artwork and MP3 storage, a persistent podcast player with private listening history, verified email/password accounts, private profiles, role-protected pages, a database readiness endpoint and SQL migrations.
+MonEcho is a Mon-language podcast platform. This Next.js application includes a PostgreSQL catalog, Creator Studio with private analytics, private artwork and MP3 storage, a persistent podcast player with private listening history, verified email/password accounts, private profiles, a private administration and moderation workspace, a database readiness endpoint and SQL migrations.
+
+## Phase 11 release checks
+
+Read the [readiness report](docs/PRODUCTION_READINESS.md), [testing guide](docs/TESTING.md), [security review](docs/SECURITY.md), [measurements](docs/PERFORMANCE.md) and [backup drill](docs/BACKUP_RECOVERY.md). Run `npm run check:env` locally after migration. Before staging, use separate owner and restricted runtime credentials and require `npm run check:env -- --release` to pass. No hosting, scheduled backup or deployment has been configured.
+
+## Administration
+
+Follow [first administrator setup and verification](docs/ADMINISTRATION.md). After migrating and verifying an account, a trusted local operator can run `npm run admin:bootstrap -- operator@example.org --confirm` with the actual verified email. Sign in again and visit [Administration](http://localhost:3000/admin). Only the first admin can be established by this command. Subsequent changes go through Users. Review reports, notifications, visibility, aggregate analytics and the append-only audit log in separate test sessions.
 
 ## Run locally
 
@@ -54,7 +62,7 @@ Run `npm run db:migrate` on UTF-8 PostgreSQL and start `npm run dev`. No search 
 2. Switch tabs, select a category and sort, then Apply. Copy the URL or use Back. Clear the query, repeat a recent term and remove individual entries or clear the list. Recent searches stay in this browser profile.
 3. Open [Explore](http://localhost:3000/explore) and [Categories](http://localhost:3000/categories). Check descriptions and counts, filter shows, sort episodes and queue or play one. Move to another page and verify playback continues. Unpublish the parent in Studio and refresh the guest view. Its shows, episodes and suggestions should disappear.
 4. To check an editorial selection use the [administrator procedure](docs/DATABASE.md#editorial-maintenance). Two distinct listeners with qualified plays in the last seven days can qualify a show for trending. Home recommends additional published shows in recently heard categories when available. The [architecture](docs/ARCHITECTURE.md#discovery) describes eligibility and privacy.
-5. For repeatable test data use a fresh dedicated TEST_DATABASE_URL as described under Verification. Set `$env:MEASURE_DISCOVERY="1"` and run `npm run test:db -- --reporter=verbose --silent=false` to include the SQL performance sample. The measurement transaction rolls back. The integration suite otherwise retains its test records for Playwright. Never point it at the application database.
+5. For repeatable query measurements in an isolated cluster, set `$env:MEASURE_DISCOVERY="1"` and run `npm run test:isolated -- db`. See [performance](docs/PERFORMANCE.md).
 
 ## Private Cloudflare R2 storage
 
@@ -66,7 +74,6 @@ Create a private R2 bucket in the default jurisdiction. Keep the public developm
 | `R2_ACCESS_KEY_ID` | R2 S3 access key ID |
 | `R2_SECRET_ACCESS_KEY` | Matching S3 secret access key |
 | `R2_BUCKET_NAME` | Exact private bucket name |
-| `R2_PUBLIC_URL` | Leave empty. Reserved for future use. |
 
 Use the exact browser origin configured in `BETTER_AUTH_URL`. The browser sends artwork and metadata to MonEcho. Audio uploads go directly to R2 and need the CORS policy below. Artwork progress measures the transfer to Next.js. Audio progress measures the transfer to R2. The server then validates and re-encodes a static JPEG, PNG or WebP (square, 300–4096 px, maximum 5 MiB, ideally 1400 × 1400) and stores a unique WebP. Only the owner or visitors to published shows can retrieve it through `/api/artwork/[id]`. When storage is unconfigured, save drafts without covers. Publication needs a validated cover.
 
@@ -124,7 +131,7 @@ The implementation follows the browser documentation for [play and autoplay rest
    DATABASE_URL=postgresql://ROLE:ENCODED_PASSWORD@127.0.0.1:5432/monecho
    ```
 
-4. Run `npm run db:migrate`. On a fresh database this applies the ledger, Better Auth schema, profiles, podcasts, episodes and listening history. Run it again to confirm `Database is up to date.` In pgAdmin, refresh **Schemas → public → Tables** and inspect `schema_migrations`.
+4. Run `npm run db:migrate`. On a fresh database this applies the ledger, Better Auth schema, profiles, podcasts, episodes and listening history, discovery, community, creator analytics and administration through migration 0010. Run it again to confirm `Database is up to date.` In pgAdmin, refresh **Schemas → public → Tables** and inspect `schema_migrations`.
 5. Restart the app and open [the database health endpoint](http://localhost:3000/api/health/db). A successful query returns HTTP 200 and `{"database":"available"}`. Missing configuration, authentication failure or an unreachable database returns HTTP 503 and `{"database":"unavailable"}`. Both responses use `Cache-Control: no-store`.
 
 Keep the real URL in the ignored `.env.local` or in a server environment variable. The application initializes its pool on first use. Migrations run explicitly and are independent of build and startup.
@@ -143,7 +150,7 @@ Set the following server-only values in the ignored `.env.local` and restart the
 
 1. Start the app and open `/register`. Enter a display name, email and a 12–128-character password. Open the verification email within one hour, then log in at `/login`. Use `/verify-email` to request another link.
 2. At `/profile/edit`, save a display name, optional unique username, biography, HTTPS avatar URL and language preference. Open `/profile` to see the result. The language choice is saved as a preference.
-3. Open `/settings` to see the verified email, account role and logout control. Standard users visiting `/studio` or `/admin` return to their profile with an access message. Creators may open the studio. Administrators may open both areas. Creator enrollment updates the listener role transactionally. Administrator provisioning remains a trusted database operation.
+3. Open `/settings` to see the verified email, account role and logout control. Standard users visiting `/studio` or `/admin` return to their profile with an access message. Creators may open the studio. Administrators may open both areas. Creator enrollment updates the listener role transactionally. See [Administration](#administration) for the verified-account bootstrap and subsequent grants.
 4. Request a link at `/forgot-password`. Open it within 30 minutes, choose a new password and log in again. A successful reset consumes the link and revokes prior sessions.
 
 With email credentials missing, email-producing requests return HTTP 503. Registration keeps verification mandatory. Existing verified users can continue to log in. See the official [Better Auth PostgreSQL guide](https://better-auth.com/docs/adapters/postgresql), [Next.js integration](https://better-auth.com/docs/integrations/next) and [Resend Node.js guide](https://resend.com/docs/send-with-nodejs).
@@ -155,14 +162,12 @@ With email credentials missing, email-producing requests return HTTP 503. Regist
 | `npm run lint` | Next.js and TypeScript ESLint rules |
 | `npm run typecheck` | Generated route types and strict TypeScript |
 | `npm test` | Connection URL validation, health route contract, profile validation, image decoding, FFprobe, completion rules, search validation, community commands, playback analytics, UTC comparisons, CSV safety and request limits |
-| `npm run test:db` | Concurrent migrations, repeat runs, health, ownership, pagination, history ordering, deletion, privacy, category validation, Mon search, discovery visibility, ranking, recommendations, concurrent community writes, notification batching, moderation, playback ingestion, reporting, follow events and upload limits against a fresh test database |
+| `npm run test:isolated -- db` | Concurrent migrations, repeat runs, health, ownership, pagination, history ordering, deletion, privacy, category validation, Mon search, discovery visibility, ranking, recommendations, concurrent community writes, notification batching, moderation, playback ingestion, reporting, follow events, upload limits, administration permissions, session revocation, report conflicts and audit integrity against a fresh test database |
 | `npm run build` | Production compilation and static rendering |
-| `npm run test:e2e` | Responsive discovery, delayed suggestions, recent terms, search playback, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and accounts, podcast management, playback, mobile touch emulation, queue, resume, sleep timers, community journeys, guest consent, analytics and chart rendering with a dedicated database |
+| `npm run test:isolated -- full` | Responsive discovery, delayed suggestions, recent terms, search playback, Mon font rendering in Chromium, theme and keyboard controls, health, guest guards and accounts, podcast management, playback, mobile touch emulation, queue, resume, sleep timers, community journeys, guest consent, analytics and chart rendering with a dedicated database |
 | `npm audit` | Published dependency advisories |
 
-Ensure FFprobe is discoverable before running unit and browser tests. Vitest reads the process environment, so export `FFPROBE_PATH` there if the binary is outside PATH and `.tools`. For the database integration test, point the process variable `TEST_DATABASE_URL` at a **fresh, dedicated test database**. The test applies the migration ledger and leaves it in place. The test does not read this variable from `.env.local`.
-
-Build before the browser suite. Use `npx playwright install chromium` once, or select installed Edge in PowerShell with `$env:PLAYWRIGHT_CHANNEL = "msedge"`. For the full run, use the same dedicated test database after `npm run test:db`. Playwright starts a production server on loopback port 3179 and the account test receives the Resend SDK's HTTP messages on loopback port 3180. The local S3 transport on port 3181 supports presigned SDK requests, direct browser PUTs and byte ranges. The suites create test accounts, creators and shows. Only the Playwright server preloads an in-memory S3 adapter. No real R2 or mail credentials are used. Use a fresh test database per full run so rate-limit state is isolated. Without TEST_DATABASE_URL only the shell, theme, health and guest checks run.
+On Windows, install PostgreSQL 18 tools, Edge and FFprobe. With Node 24, run `npm run build` then `npm run test:isolated -- full`. This starts temporary PostgreSQL, runs integration and browser tests and verifies restore and upgrade. The harness supplies test credentials, mail and media. Never use the application database for tests. See [testing](docs/TESTING.md) for browser installation, the matrix, Lighthouse and optional service checks.
 
 ## Project references
 

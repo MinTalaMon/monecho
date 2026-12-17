@@ -43,8 +43,8 @@ export function StudioEpisodes({ items, detail = false }: { items: Episode[]; de
         <Link className="underline" href={`/studio/podcasts/${item.podcastId}/episodes`}>{item.podcast}</Link>
         <h2 lang="mnw"><Link href={path}>{item.title}</Link></h2>
         <EpisodeInfo item={item}/>
-        <p className="muted"><strong className="capitalize">{item.status}</strong> · Audio {item.audio} · Updated {date(item.updated)}</p>
-        {item.status==="published" && item.parent==="published" && <Link className="muted underline" href={"/studio/comments?episode="+item.id}>
+        <p className="muted"><strong className="capitalize">{item.status}</strong>{item.restricted && " · Restricted by moderation"} · Audio {item.audio} · Updated {date(item.updated)}</p>
+        {item.status==="published" && item.parent==="published" && !item.restricted && <Link className="muted underline" href={"/studio/comments?episode="+item.id}>
           {item.likes} likes · {item.comments} comments</Link>}
         {item.parent !== "published" && <p className="muted">Podcast {item.parent} · Hidden from listeners</p>}
         {detail && <>
@@ -57,7 +57,7 @@ export function StudioEpisodes({ items, detail = false }: { items: Episode[]; de
         <div className="actions">
           {item.status !== "archived" && item.parent !== "archived" && <Link className="pill outline-button" href={path+"/edit"}>Edit episode</Link>}
           <EpisodeActions id={item.id} status={item.status}/>
-          {item.status === "published" && item.parent === "published" && <Link className="underline" href={"/episodes/" + item.id}>Public episode</Link>}
+          {item.status === "published" && item.parent === "published" && !item.restricted && <Link className="underline" href={"/episodes/" + item.id}>Public episode</Link>}
         </div>
       </div>
     </article>;

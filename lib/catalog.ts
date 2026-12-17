@@ -1,5 +1,5 @@
 import type { Track } from "./listening";
-import { publicEpisode, trackFields } from "./episodes";
+import { publicPodcast, publicEpisode, trackFields } from "./episodes";
 import { getPool } from "./db";
 import type { Status } from "./validations/podcast";
 
@@ -8,7 +8,7 @@ export type Category = { id: string; name: string; slug: string };
 export type PublicCreator = Creator & { id: string; shows: number; latest: string };
 export type Topic = Category & { description: string; shows: number; episodes: number };
 export type Podcast = {
-  followers?: number; latest: Track | null; id: string; title: string; slug: string; description: string; language: string;
+  restricted?: boolean; followers?: number; latest: Track | null; id: string; title: string; slug: string; description: string; language: string;
   status: Status; updated: Date; art: string | null; creator: string; username: string; categories: Category[];
 };
 export type Query = Record<string, string | string[] | undefined>;
@@ -22,7 +22,7 @@ export function searchTerm(value: Query[string]) {
 }
 
 export async function categories() {
-  return (await getPool().query<Category>("SELECT id, name, slug FROM categories WHERE is_active ORDER BY name")).rows;
+  return (await getPool().query<Category>("SELECT id, name, slug FROM categories WHERE is_active ORDER BY display_order,name")).rows;
 }
 
 const profile = "c.display_name AS name, c.slug, c.biography, c.avatar_url AS avatar";
@@ -37,12 +37,12 @@ export async function publicCreators({ username, ids, category, limit = 6 }: {
     SELECT c.id, ${profile}, latest.shows, latest.title AS latest FROM creators c
     JOIN LATERAL (
       SELECT title, count(*) OVER ()::int AS shows, published_at
-      FROM podcasts WHERE creator_id=c.id AND status='published'
+      FROM podcasts p WHERE creator_id=c.id AND ${publicPodcast}
       ORDER BY published_at DESC,id LIMIT 1
     ) latest ON true
     WHERE ($1::text IS NULL OR c.slug=$1) AND ($2::text[] IS NULL OR c.id=ANY($2))
       AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM podcasts p JOIN podcast_categories pc ON pc.podcast_id=p.id
-        JOIN categories k ON k.id=pc.category_id WHERE k.is_active AND k.slug=$3 AND p.status='published' AND p.creator_id=c.id))
+        JOIN categories k ON k.id=pc.category_id WHERE k.is_active AND k.slug=$3 AND ${publicPodcast} AND p.creator_id=c.id))
     ORDER BY array_position($2,c.id), latest.published_at DESC,c.id LIMIT $4`, [username,ids,category,limit])).rows;
 }
 
@@ -50,10 +50,10 @@ export async function publicTopics(ids?: string[]) {
   return (await getPool().query<Topic>(`
     SELECT k.id,k.slug,k.name,k.description,count(DISTINCT p.id)::int AS shows,count(e.id)::int AS episodes
     FROM categories k LEFT JOIN podcast_categories pc ON pc.category_id=k.id
-    LEFT JOIN podcasts p ON p.id=pc.podcast_id AND p.status='published'
+    LEFT JOIN podcasts p ON p.id=pc.podcast_id AND ${publicPodcast}
     LEFT JOIN episodes e ON e.podcast_id=p.id AND ${publicEpisode}
     WHERE k.is_active AND ($1::text[] IS NULL OR k.id=ANY($1))
-    GROUP BY k.id ORDER BY k.name,k.id LIMIT 100`,[ids])).rows;
+    GROUP BY k.id ORDER BY k.display_order,k.name,k.id LIMIT 100`,[ids])).rows;
 }
 
 type Collection = {
@@ -63,13 +63,13 @@ type Collection = {
 type Owner = { userId: string; status?: string; id?: string; oldest?: boolean };
 
 async function selectShows({ ids, featured, sort: order, limit=10, q = "", category, username, slug, page = 1 }: Collection, owner?: Owner) {
-  const visibility = owner ? "c.user_id = $1" : "p.status = 'published' AND $1::text IS NULL";
+  const visibility = owner ? "c.user_id = $1" : publicPodcast+" AND $1::text IS NULL";
   const sort = owner ? (owner.oldest ? "p.updated_at ASC" : "p.updated_at DESC") :
     featured ? "p.featured_order, p.featured_at DESC" : ids ? "array_position($9,p.id)" :
     order==="alphabetical" ? "p.title_key" : order==="oldest" ? "p.published_at" : "p.published_at DESC";
   const result = await getPool().query<Podcast>(`
     SELECT ${owner ? "(SELECT count(*)::int FROM podcast_follows WHERE podcast_id=p.id) AS followers," : ""}
-      p.id, p.title, p.slug, p.description, p.status, p.language, p.updated_at AS updated,
+      p.id, p.title, p.slug, p.description, p.status, p.moderation='restricted' AS restricted, p.language, p.updated_at AS updated,
       c.display_name AS creator, c.slug AS username,
       (SELECT row_to_json(latest) FROM (
         SELECT ${trackFields} FROM episodes e WHERE e.podcast_id=p.id AND ${publicEpisode}

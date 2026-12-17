@@ -1,3 +1,4 @@
+import {operationalFailure} from "./log";
 import { z } from "zod";
 import { transaction } from "./db";
 import { lockEpisode } from "./episode-management";
@@ -15,9 +16,10 @@ export async function beginUpload(owner: string, id: string, form: FormData) {
     throw new InputError("Choose an MP3 audio file.", 415);
 
   return transaction(async client => {
+    // Serialize the per-creator quota before taking shared creator and episode locks.
+    await client.query("SELECT id FROM creators WHERE user_id=$1 FOR UPDATE", [owner]);
     const episode = await lockEpisode(client, owner, id);
     if (episode.status !== "draft" || episode.parent === "archived") throw new InputError("Audio changes require a draft and an active podcast.", 409);
-    await client.query("SELECT id FROM creators WHERE user_id=$1 FOR UPDATE", [owner]);
     const limit = await client.query(`SELECT count(*)::int AS total FROM audio_uploads u JOIN episodes e ON e.id=u.episode_id
       JOIN podcasts p ON p.id=e.podcast_id JOIN creators c ON c.id=p.creator_id
       WHERE c.user_id=$1 AND u.created_at > now()-interval '1 minute'`, [owner]);
@@ -91,7 +93,7 @@ export async function finishUpload(owner: string, id: string, upload: string, ca
     throw error;
   }
   if (attempt.previous) {
-    try { await cleanAudio(attempt.previous); } catch { console.warn("Audio cleanup deferred."); }
+    try { await cleanAudio(attempt.previous); } catch { operationalFailure("cleanup"); }
   }
   return { ready: true };
 }

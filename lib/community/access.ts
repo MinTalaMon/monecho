@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { episodeSources, publicEpisode } from "../episodes";
+import { episodeSources, publicPodcast, publicEpisode } from "../episodes";
 import { InputError } from "../input-error";
 
 export function missing():never { throw new InputError("Item unavailable.",404); }
@@ -13,7 +13,7 @@ export async function visibleEpisode(db:PoolClient,id:string) {
 
 export async function visiblePodcast(db:PoolClient,id:string) {
   const {rows}=await db.query<{owner:string}>(`SELECT c.user_id AS owner FROM podcasts p JOIN creators c ON c.id=p.creator_id
-    WHERE p.id=$1 AND p.status='published' FOR SHARE OF p`,[id]);
+    WHERE p.id=$1 AND ${publicPodcast} FOR SHARE OF p`,[id]);
   return rows[0] ?? missing();
 }
 

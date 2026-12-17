@@ -9,7 +9,7 @@ import {useSnapshot} from "../player/provider";
 import {useCommunity,useMutation} from "./provider";
 
 const labels:Record<string,string>={
-  episode:"published",follow:"followed",comment:"commented on",reply:"replied to your comment on",
+  moderation:"·",episode:"published",follow:"followed",comment:"commented on",reply:"replied to your comment on",
   hide:"hid your comment on",restore:"restored your comment on",
 };
 const changed="monecho-inbox";

@@ -10,6 +10,26 @@ sdk.S3Client = class extends sdk.S3Client {
   constructor(options) { super({ ...options, endpoint }); }
 };
 const objects = new Map();
+if(process.env.LAB_AUDIO && process.env.LAB_COVER){
+  const {readFile}=await import("node:fs/promises");
+  const {silentMP3}=await import("../mp3.ts");
+  objects.set("/"+bucket+"/"+process.env.LAB_AUDIO,{bytes:silentMP3(),etag:'"lab-audio"',type:"audio/mpeg"});
+  objects.set("/"+bucket+"/"+process.env.LAB_COVER,{bytes:await readFile("tests/fixtures/2.webp"),etag:'"lab-cover"',type:"image/webp"});
+} else {
+  // The SQL suite creates synthetic records before this in-memory bucket starts.
+  // Seed only the existing cover references. New uploads still require real PUTs.
+  const {runtimeDatabase}=await import("../database.ts");
+  const {default:pg}=await import("pg");
+  const {readFile}=await import("node:fs/promises");
+  const db=new pg.Client({connectionString:runtimeDatabase()});
+  try {
+    await db.connect();
+    const {rows}=await db.query(`SELECT cover_image_key AS key FROM podcasts WHERE cover_image_key IS NOT NULL
+      UNION SELECT artwork_object_key FROM episodes WHERE artwork_object_key IS NOT NULL`);
+    const bytes=await readFile("tests/fixtures/2.webp");
+    for(const {key} of rows) objects.set("/"+bucket+"/"+key,{bytes,etag:'"seed-cover"',type:"image/webp"});
+  } finally {await db.end();}
+}
 const server = createServer(async (req,res) => {
   const url = new URL(req.url, endpoint);
   const key = url.pathname;

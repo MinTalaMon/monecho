@@ -1,3 +1,4 @@
+import {platformStatement} from "../../lib/admin/analytics";
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import type pg from "pg";
@@ -49,14 +50,14 @@ export async function checkAnalytics(db:pg.Client,owner:string,other:string,show
   expect(csv(result)).toContain("6,5,0.069444,40.833333,1,16.666667");
   expect(csv(result)).not.toContain(session);
   expect((await report(owner,filters({podcast:show,range:"7"}))).current.plays).toBe(5);
-  if(process.env.MEASURE_ANALYTICS!=="1") return;
+  if(process.env.MEASURE_ANALYTICS!=="1" && process.env.MEASURE_ADMIN!=="1") return;
   await db.query("BEGIN");
   try {
     await db.query(`INSERT INTO listening_sessions(id,episode_id,guest_hash,duration_ms,started_at,active_ms,elapsed_ms,qualified_at)
       SELECT gen_random_uuid(),e.id,lpad(to_hex(i%500),64,'0'),100000,now()-i*interval '10 minutes',
         30000,30000,now()-i*interval '10 minutes' FROM episodes e CROSS JOIN generate_series(1,5000)i WHERE e.podcast_id=$1`,[show]);
     await db.query("ANALYZE listening_sessions");
-    for(const [name,q] of Object.entries({overview:reportStatement(owner,filters({}),result.dates),
+    for(const [name,q] of Object.entries({platform:platformStatement(result.dates),overview:reportStatement(owner,filters({}),result.dates),
       episode:reportStatement(owner,f,result.dates),trending:{text:activitySql,values:[null]}})) {
       const times=[];
       for(let i=0;i<4;i++){

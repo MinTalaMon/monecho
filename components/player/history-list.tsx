@@ -43,7 +43,7 @@ export function ListeningHistory({ compact=false }: { compact?:boolean }) {
     <div className="section-heading">
       <h2>{compact ? "Continue listening" : "Recently listened"}</h2>
       {compact && !player.history.guest ? <Link href="/library/history">See all</Link> :
-        <button className="pill outline-button" onClick={()=>remove()}>{player.history.guest ? "Clear local history" : "Clear history"}</button>}
+        <button className="pill outline-button destructive" onClick={()=>remove()}>{player.history.guest ? "Clear local history" : "Clear history"}</button>}
     </div>
     {data.items.slice(0,compact ? 4 : 10).map(item=>
       <article className="history-item" key={item.id}>

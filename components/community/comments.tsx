@@ -18,7 +18,7 @@ export function Composer({episode,item,edit=false,close}:{episode:string;item?:C
   const [sent,setSent]=useState(false);
   if(client.scope==="guest") return <Link className="pill outline-button" href="/login">Log in to comment</Link>;
   const label=edit?"Edit comment":item?"Write a reply":"Write a comment";
-  return <form className="community-form" onSubmit={event=>{
+  return <form method="post" className="community-form" onSubmit={event=>{
     event.preventDefault();
     token.current ||= crypto.randomUUID();
     void run(edit && item ? {action:"editComment",id:item.id,content:value} :
@@ -41,6 +41,7 @@ export function Composer({episode,item,edit=false,close}:{episode:string;item?:C
 export function CommentCard({item,studio=false}:{item:CommentItem;studio?:boolean}) {
   const {run,busy,error,authenticated}=useMutation();
   const [mode,setMode]=useState<"edit"|"reply"|null>(null);
+  if(item.status==="removed") return <p className="muted py-3">This comment was removed by a moderator.</p>;
   if(item.status==="deleted") return <p className="muted py-3">This comment was deleted.</p>;
   return <article className="comment-card">
     {studio && <div className="flex flex-wrap gap-3 text-sm">

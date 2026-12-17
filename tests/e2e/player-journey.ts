@@ -50,11 +50,20 @@ export async function exercisePlayer(page:Page, guest:APIRequestContext, podcast
       if (handler) window.addEventListener("test-media-"+action,()=>handler({action}));
     };
   });
+  let failedAnalytics=0;
+  await page.route("**/api/analytics/events",route=>{
+    failedAnalytics++;
+    return route.fulfill({status:503});
+  });
   await page.goto("/search?tab=episodes&q="+encodeURIComponent(title));
   await expect(page.locator("audio")).toHaveCount(1);
   await expect(audio).not.toHaveAttribute("src",/.+/);
   await main.getByRole("button",{name:"Play "+title,exact:true}).click();
   await expect.poll(position).toBeGreaterThan(0);
+  await expect.poll(()=>failedAnalytics).toBeGreaterThan(0);
+  const beforeFailure=await position();
+  await expect.poll(position).toBeGreaterThan(beforeFailure);
+  await page.unroute("**/api/analytics/events");
   const handle=await audio.elementHandle();
   await main.locator(".episode-row").getByRole("link").click();
   await expect(page).toHaveURL(origin+detail);
@@ -212,5 +221,32 @@ export async function exercisePlayer(page:Page, guest:APIRequestContext, podcast
     await expect.poll(time).toBeGreaterThan(29);
     expect((await read()).length).toBe(0);
   } finally { await mobile.close(); }
+  // Hold the first grant until the listener has selected a different episode.
+  const slow=await browser.newContext();
+  try {
+    const tab=await slow.newPage();
+    const first="**/api/episodes/"+id+"/playback";
+    let held=false;
+    let release!:()=>void;
+    const gate=new Promise<void>(resolve=>{ release=resolve; });
+    await tab.route(first,async route=>{
+      held=true;
+      await gate;
+      await route.continue();
+    });
+    try {
+      await tab.goto(origin+showPath);
+      const list=tab.locator("main .episode-row");
+      await list.getByRole("button",{name:"Play "+title,exact:true}).click();
+      await expect.poll(()=>held).toBe(true);
+      await expect(tab.locator(".player")).toContainText(/Loading audio|Buffering/);
+      await list.getByRole("button",{name:"Play Long conversation",exact:true}).click();
+    } finally {release();}
+    const current=tab.locator("audio[data-listener]");
+    await expect(current).toHaveCount(1);
+    await expect.poll(()=>current.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBeGreaterThan(0);
+    await expect(current).toHaveAttribute("src","/api/episodes/"+next+"/playback");
+    await expect(tab.locator(".player")).toContainText("Long conversation");
+  } finally {await slow.close();}
   expect(errors).toEqual([]);
 }

@@ -1,3 +1,4 @@
+import {checkCreator} from "./manage";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { getPool, transaction } from "./db";
@@ -18,6 +19,7 @@ type Locked = {
 };
 
 export async function lockEpisode(client: PoolClient, owner: string, id: string) {
+  await checkCreator(client,owner);
   const result = await client.query<Locked>(`SELECT e.status,p.status AS parent,e.description,e.audio_status,
     e.audio_object_key,e.audio_file_size,e.artwork_object_key FROM episodes e
     JOIN podcasts p ON p.id=e.podcast_id JOIN creators c ON c.id=p.creator_id
@@ -43,12 +45,14 @@ export async function saveEpisode(owner: string, id: string | undefined, form: F
   const episodeId = id ?? crypto.randomUUID();
   try {
     await transaction(async client => {
+      await checkCreator(client,owner);
       const episode = id ? await lockEpisode(client, owner, id) : null;
       const podcast = await client.query(`SELECT p.status FROM podcasts p JOIN creators c ON c.id=p.creator_id
         WHERE c.user_id=$1 AND p.id=$2 FOR SHARE OF p`, [owner, rows[0].id]);
       if (!podcast.rowCount) throw new InputError("Podcast not found.", 404);
       if (episode?.status === "archived" || podcast.rows[0].status === "archived")
         throw new InputError("Restore the archived item before editing.", 409);
+      if(episode?.status==="published") await checkCreator(client,owner,true);
       if (episode?.status === "published" && !data.description) throw new InputError("A published episode needs a description.");
       if (cover) {
         const claimed = await client.query("DELETE FROM artwork_cleanup WHERE object_key=$1 AND retry_at>now()", [cover.key]);
@@ -79,6 +83,9 @@ export async function episodeStatus(owner: string, id: string, action: Action) {
     const transition = transitions[action];
     if (!transition.from.some(s => s === episode.status)) throw new InputError("Status changed. Refresh and try again.", 409);
     if (action === "publish") {
+      await checkCreator(client,owner,true);
+      if(!(await client.query("SELECT id FROM episodes WHERE id=$1 AND moderation='allowed' AND podcast_id IN (SELECT id FROM public_podcasts)",[id])).rowCount)
+        throw new InputError("The podcast and episode must be eligible before publication.",422);
       if (episode.parent !== "published") throw new InputError("Publish the podcast first.", 422);
       if (!episode.description.trim() || episode.audio_status !== "ready" || !episode.audio_object_key)
         throw new InputError("Add a description and verified audio before publishing.", 422);

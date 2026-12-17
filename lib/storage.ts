@@ -44,7 +44,7 @@ export async function getCover(Key: string) {
   const { client, Bucket } = bucket();
   try {
     const response = await client.send(new GetObjectCommand({ Bucket, Key }), { abortSignal: AbortSignal.timeout(15000) });
-    if (!response.Body) throw new Error("Artwork unavailable.");
+    if (!response.Body || !response.ContentLength || response.ContentLength>5*1024*1024 || response.ContentType!=="image/webp" || response.ContentEncoding) throw new Error("Artwork unavailable.");
     return await response.Body.transformToByteArray();
   } finally { client.destroy(); }
 }

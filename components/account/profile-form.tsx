@@ -4,7 +4,8 @@ import { useState, type FormEvent } from "react";
 import { saveProfile } from "@/app/profile/edit/actions";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
-import { languages, type Profile } from "@/lib/validations/profile";
+import type { Profile } from "@/lib/validations/profile";
+import { languages } from "@/lib/form-options";
 
 export function ProfileForm({ profile }: { profile: Profile }) {
   const [pending, setPending] = useState(false);
@@ -17,7 +18,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     catch { setFeedback({ ok: false, message: "Could not save your profile. Reload the page and try again." }); }
     finally { setPending(false); }
   }
-  return <form className="space-y-4" onSubmit={submit} aria-busy={pending}>
+  return <form method="post" className="space-y-4" onSubmit={submit} aria-busy={pending}>
     <Field name="displayName" label="Display name" defaultValue={profile.displayName} maxLength={80} required />
     <Field name="username" label="Username" defaultValue={profile.username} aria-describedby="username-hint" maxLength={32} />
     <p id="username-hint" className="text-sm text-muted-foreground">Optional. Use 3–32 letters (a–z), numbers or underscores.</p>

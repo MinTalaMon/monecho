@@ -1,3 +1,4 @@
+import {operationalFailure} from "./log";
 import { z } from "zod";
 import { InputError } from "./input-error";
 import { currentUser } from "./session";
@@ -13,7 +14,7 @@ export async function episodeRequest(request: Request, id?: string) {
       throw new InputError("Invalid request origin.", 403);
     const user = await currentUser();
     if (!user) throw new InputError("Sign in to continue.", 401);
-    if (user.role !== "creator" && user.role !== "admin") throw new InputError("Creator access required.", 403);
+    if (user.publishing==="suspended" || user.role !== "creator" && user.role !== "admin") throw new InputError("Creator access required.", 403);
     if (id !== undefined && !z.uuid().safeParse(id).success) throw new InputError("Episode not found.", 404);
     const form = await readForm(request);
     const action = form.get("action");
@@ -32,6 +33,7 @@ export async function episodeRequest(request: Request, id?: string) {
     return json({ id });
   } catch (error) {
     if (error instanceof InputError) return json({ error: error.message }, error.status);
+    operationalFailure("upload",error);
     return json({ error: "Couldn’t complete this action. Refresh and try again." }, 500);
   }
 }

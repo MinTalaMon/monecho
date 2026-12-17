@@ -59,6 +59,8 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
     const uploaded = await api.put(url,{data:bytes,headers:{"Content-Type":"audio/mpeg","If-None-Match":"*"}});
     expect(uploaded.status()).toBe(status);
   };
+  const missing = await begin(100);
+  expect((await action("complete",{upload:missing.upload})).status()).toBe(503);
   const expired = await begin(12);
   await db.query("UPDATE audio_uploads SET created_at=now()-interval '11 minutes',expires_at=now()-interval '1 minute' WHERE id=$1",[expired.upload]);
   expect((await action("complete",{upload:expired.upload})).status()).toBe(410);
@@ -74,8 +76,10 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
   expect((await row()).audio_status).toBe("failed");
   expect((await action("publish")).status()).toBe(422);
   await page.goto(edit);
+  await expect(page.getByLabel("Episode description")).toBeEditable();
   await page.getByLabel("Episode description").fill("လိက်မန်");
-  await page.getByLabel("Episode artwork (optional)").setInputFiles("public/art/2.webp");
+  await expect(page.getByLabel("Episode description")).toHaveValue("လိက်မန်");
+  await page.getByLabel("Episode artwork (optional)").setInputFiles("tests/fixtures/2.webp");
   await page.getByLabel("Audio file").setInputFiles({name:"example.mp3",mimeType:"audio/mpeg",buffer:silentMP3()});
   const staging = "http://127.0.0.1:3181/in-memory-test-only/incoming/**";
   await page.route(staging,async route => {
@@ -124,6 +128,11 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
   expect(html).not.toContain((await row()).audio_object_key);
   await page.goto(detail);
   await responsive();
+  const structured=await page.locator('script[type="application/ld+json"]').first().textContent();
+  expect(JSON.parse(structured??"{}")).toMatchObject({"@type":"PodcastEpisode",inLanguage:"mnw",name:title});
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href",headers.origin+detail);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content",new RegExp(title));
+  expect(await (await guest.get("/sitemap.xml")).text()).toContain(detail);
   for (const url of ["/","/explore",showPath+"?sort=oldest","/search?tab=episodes"]) {
     await page.goto(url);
     await expect(main.locator(".episode-row").first()).toContainText(title);
@@ -156,6 +165,7 @@ export async function exerciseEpisodes(page:Page, guest:APIRequestContext, db:pg
   expect((await row()).status).toBe("draft");
   expect((await action("publish")).status()).toBe(200);
   return async () => {
+    expect(await (await guest.get("/sitemap.xml")).text()).not.toContain(detail);
     expect((await (await guest.get(suggest)).json()).items).toEqual([]);
     for(const url of ["/","/explore","/categories/mon-culture","/search?q="+encodeURIComponent(title)]) {
       const content=await (await guest.get(url)).text();

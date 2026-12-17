@@ -1,3 +1,5 @@
+import {jsonBody} from "./json-body";
+import {operationalFailure} from "./log";
 import { z } from "zod";
 import { currentUser } from "./session";
 import { InputError } from "./input-error";
@@ -6,23 +8,6 @@ import { changeHistory, historyPage, listenerScope, lookupTracks } from "./histo
 const eventSchema = z.strictObject({
   position:z.number().nonnegative(), ended:z.boolean().default(false), at:z.number().int().positive()
 });
-
-export async function jsonBody(req: Request, maximum=8192) {
-  if (!req.headers.get("content-type")?.startsWith("application/json")) throw new InputError("Expected JSON.",415);
-  const reader = req.body?.getReader();
-  if (!reader) throw new InputError("Missing request.");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const {value,done} = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size>maximum) { await reader.cancel(); throw new InputError("Request too large.",413); }
-    chunks.push(value);
-  }
-  try { return JSON.parse(Buffer.concat(chunks).toString()); }
-  catch { throw new InputError("Invalid JSON."); }
-}
 
 export async function listeningRequest(req: Request, id?: string) {
   const json = (data:object,status=200) => Response.json({ ...data, now:Date.now() },
@@ -53,6 +38,7 @@ export async function listeningRequest(req: Request, id?: string) {
       throw new InputError("Invalid listening progress.");
     return json(await changeHistory(user.id,id,value.data));
   } catch (error) {
+    if(!(error instanceof InputError)) operationalFailure("history",error);
     return error instanceof InputError ? json({error:error.message},error.status) : json({error:"Listening history is unavailable."},503);
   }
 }

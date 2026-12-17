@@ -2,7 +2,7 @@ import { getPool } from "./db";
 import type { Podcast, PublicCreator, Topic } from "./catalog";
 import type { Episode } from "./episodes";
 import { publishedShows, publicCreators, publicTopics } from "./catalog";
-import { episodeSources, publicEpisode, publishedEpisodes } from "./episodes";
+import { episodeSources, publicPodcast, publicEpisode, publishedEpisodes } from "./episodes";
 import { pageSize, type Kind, type SearchFilter, type Suggestion } from "./validations/search";
 
 const needle = "catalog_key($1)";
@@ -11,7 +11,7 @@ const nameRank = (field: string) => `CASE WHEN ${field}=${needle} THEN 1
   WHEN starts_with(${field},${needle}) THEN 2 WHEN ${matches(field)} THEN 3 ELSE 6 END`;
 const creatorName = "catalog_key(c.display_name)";
 const creatorRank = `least(${nameRank(creatorName)},${nameRank("c.slug")})`;
-const creatorVisible = `EXISTS(SELECT 1 FROM podcasts p WHERE p.creator_id=c.id AND p.status='published'
+const creatorVisible = `EXISTS(SELECT 1 FROM podcasts p WHERE p.creator_id=c.id AND ${publicPodcast}
   AND ($2::text IS NULL OR p.id IN (SELECT podcast_id FROM selected)))`;
 const inCategory = "($2::text IS NULL OR p.id IN (SELECT podcast_id FROM selected))";
 const selected = `selected AS (
@@ -28,7 +28,7 @@ function mediaBranch(episodes: boolean, searching: boolean) {
   return `SELECT '${episodes ? "episodes" : "podcasts"}' AS kind, ${item}.id,
       ${item}.title_key AS label, ${item}.published_at AS date, ${rank} AS rank
     FROM ${episodes ? episodeSources : "podcasts p"}
-    WHERE ${episodes ? publicEpisode : "p.status='published'"} AND ${inCategory}`;
+    WHERE ${episodes ? publicEpisode : publicPodcast} AND ${inCategory}`;
 }
 
 const ordering = {
@@ -54,7 +54,7 @@ export function searchStatement(filter: SearchFilter) {
   return {
     text: `WITH ${selected}, related AS (
       SELECT p.id AS podcast_id FROM podcasts p JOIN creators c ON c.id=p.creator_id
-        WHERE p.status='published' AND (${matches(creatorName)} OR ${matches("c.slug")})
+        WHERE ${publicPodcast} AND (${matches(creatorName)} OR ${matches("c.slug")})
       UNION ALL SELECT pc.podcast_id FROM podcast_categories pc JOIN categories k ON k.id=pc.category_id
         WHERE k.is_active AND ${matches("catalog_key(k.name)")}
     )
@@ -95,12 +95,12 @@ export function suggestionStatement(q: string) {
   // Reserve two places per kind so common show titles cannot crowd out categories.
   const branches = [
     `SELECT 'podcasts' AS kind,p.title AS label,'/podcasts/'||p.slug AS href,${nameRank("p.title_key")} AS rank
-      FROM podcasts p WHERE p.status='published' AND ${titleFilter("p.title_key")}`,
+      FROM podcasts p WHERE ${publicPodcast} AND ${titleFilter("p.title_key")}`,
     `SELECT 'episodes' AS kind,e.title AS label,'/episodes/'||e.id AS href,${nameRank("e.title_key")} AS rank
       FROM ${episodeSources} WHERE ${publicEpisode} AND ${titleFilter("e.title_key")}`,
     `SELECT 'creators' AS kind,c.display_name AS label,'/creators/'||c.slug AS href,${creatorRank} AS rank
       FROM creators c WHERE (${matches(creatorName)} OR ${matches("c.slug")})
-        AND EXISTS(SELECT 1 FROM podcasts p WHERE p.creator_id=c.id AND p.status='published')`,
+        AND EXISTS(SELECT 1 FROM podcasts p WHERE p.creator_id=c.id AND ${publicPodcast})`,
     `SELECT 'categories' AS kind,k.name AS label,'/categories/'||k.slug AS href,${nameRank("catalog_key(k.name)")} AS rank
       FROM categories k WHERE k.is_active AND ${matches("catalog_key(k.name)")}`,
   ];

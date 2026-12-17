@@ -2,17 +2,20 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import type { Episode } from "@/lib/episodes";
-import { artworkTypes, maxArtwork } from "@/lib/validations/podcast";
+import { artworkTypes, maxArtwork } from "@/lib/form-options";
 import { episodePost } from "./actions";
 
+// Keep server-rendered form fields inert until React can handle edits and uploads.
+const subscribe=()=>()=>{};
 export function EpisodeForm({ podcast, title, art, storage, limit, initial }: {
   podcast: string; title: string; art: string | null; storage: boolean; limit: number; initial?: Episode;
 }) {
   const router = useRouter();
+  const interactive=useSyncExternalStore(subscribe,()=>true,()=>false);
   const id = useRef(initial?.id ?? "");
   const dirty = useRef(false);
   const request = useRef<XMLHttpRequest | null>(null);
@@ -110,9 +113,9 @@ export function EpisodeForm({ podcast, title, art, storage, limit, initial }: {
   const image = preview || initial?.art || art;
   return <>
     <h1 className="page-title">{initial ? "Edit episode" : "Create episode"}</h1>
-    <form className="studio-form" aria-busy={busy} onChange={() => { dirty.current = true; }} onSubmit={save}>
+    <form method="post" className="studio-form" aria-busy={!interactive || busy} onChange={() => { dirty.current = true; }} onSubmit={save}>
       <p className="muted">{title} · {initial ? "Audio " + initial.audio : "New draft"}</p>
-      <fieldset className="grid gap-5" disabled={busy}>
+      <fieldset className="grid gap-5" disabled={!interactive || busy}>
         <Field label="Episode title" name="title" defaultValue={initial?.title} required maxLength={150}/>
         <label>Episode description<textarea name="description" className={fieldClass} rows={5} defaultValue={initial?.description} maxLength={8000}/></label>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -153,8 +156,8 @@ export function EpisodeForm({ podcast, title, art, storage, limit, initial }: {
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="feedback-error">{error}</p>}
       <div className="actions">
-        <Button value="save" disabled={busy}>{published ? "Save changes" : "Save draft"}</Button>
-        {!published && <button value="publish" className="pill outline-button" disabled={busy}>Publish</button>}
+        <Button value="save" disabled={!interactive || busy}>{published ? "Save changes" : "Save draft"}</Button>
+        {!published && <button value="publish" className="pill outline-button" disabled={!interactive || busy}>Publish</button>}
       </div>
     </form>
   </>;

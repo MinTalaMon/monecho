@@ -1,5 +1,49 @@
 # MonEcho development progress
 
+## Phase 11 — Testing, security and production preparation
+
+December 16, 2026. See the [completion report](PRODUCTION_READINESS.md), [test instructions](TESTING.md), [security findings](SECURITY.md), [performance evidence](PERFORMANCE.md) and [backup and recovery drill](BACKUP_RECOVERY.md). The current release configuration fails four checks. HTTPS, an unprivileged runtime login, R2 and Resend must be addressed before staging. No deployment or Phase 12 activity.
+
+### Phase 11 file inventory
+
+Grouped paths below describe this phase only. Administration work already present at the start is listed in Phase 10.
+
+- Created `proxy.ts`, `app/[policy]/page.tsx`, `app/{global-error,not-found}.tsx`, `app/{robots,sitemap}.ts`, `components/catalog/structured-data.tsx`, `lib/{form-options,json-body,log,metadata,site}.ts`. Updated `next.config.ts`, `app/{layout,error,page}.tsx`, `app/globals.css` and `app/{(auth)/register,explore,categories,categories/[slug],creators/[username],episodes/[id],podcasts/[slug]}/page.tsx`.
+- Updated `app/api/{auth/[...all],analytics/events,community,admin,studio/analytics/export}/route.ts`, `lib/{auth,db,email,artwork,storage,audio-storage,audio-uploads,episode-media,episode-request,podcast-request,history-request}.ts`, `lib/admin/access.ts`, `lib/analytics/filters.ts` and `lib/validations/{profile,podcast}.ts`.
+- Updated `components/account/{auth-form,profile-form}.tsx`, `components/admin/decision.tsx`, `components/catalog/featured.tsx`, `components/community/{comments,controls,playlists}.tsx`, `components/episodes/form.tsx` and `components/studio/{creator-form,podcast-form,analytics-dates}.tsx`. Moved `public/art/{2,3}.webp` to `tests/fixtures`. Removed unused numbered covers 0, 1 and 4 through 8 from public/art. Kept the river image.
+- Created `database/runtime-grants.sql`, `scripts/{check-env.ts,test-isolated.ps1}`, `tests/database.ts`, `tests/{lab,recovery,runtime-role,services,upgrade}.mjs`, `tests/unit/{isolation,json-body,security}.test.ts` and `tests/e2e/readiness.spec.ts`. Updated `.env.example`, `package.json`, `playwright.config.ts`, `tests/integration/migrations.test.ts`, `tests/e2e/{accounts.spec.ts,memory-storage.mjs}` and `tests/e2e/{admin,community,episode,player,studio}-journey.ts`.
+- Created the five linked reports above. Updated `AGENTS.md`, `SKILLS.md`, `DESIGN_SYSTEM.md`, `README.md` and `docs/{ARCHITECTURE,DATABASE,PROGRESS,ROADMAP}.md`.
+
+### Checks and operational impact
+
+Clean install, lint, strict types, production build, local startup, 45 unit tests, one integrated PostgreSQL scenario and 13 Edge tests passed. Chromium, Firefox and WebKit passed 273 layout and console checks across 13 routes and seven widths. Lighthouse scored 98–100 for performance and 100 for accessibility in six local samples. API p95 was 13.77 ms for database health and 10.54 ms for suggestions. No npm advisories. The isolated restore matched 35 tables and all 16 episode ownership chains. No new dependency, feature migration or write to the existing database. The restricted role and upgrade were tested only in disposable clusters. No external delivery, live provider, production traffic or physical-device results are claimed. Two external connectivity checks skipped for missing credentials. See the report for commands, exit codes and open requirements.
+
+## Phase 10 — Administration and content moderation
+
+December 15, 2026. Added the administrator dashboard and protected directories for Users, Creators, Podcasts, Episodes, Categories, Comments and Reports. Details provide record links and confirmed actions. Category creation and editing, private report assignment and notes, Moderation, Featured Content, platform Analytics, Audit Logs and System Settings share a dedicated layout. The dashboard uses real database counts. No new dependencies, environment configuration or infrastructure were introduced.
+
+### Files and components
+
+- Added `database/migrations/0010_administration.sql`, `scripts/admin-bootstrap.ts` and `lib/admin/{access,analytics,bootstrap,mutations,records,schema}.ts`. Added the bootstrap script to `package.json`. Updated `lib/{auth,session}.ts`.
+- Added `app/admin/{layout,loading,[...section]/page}.tsx`, `app/admin/admin.css` and `app/api/admin/{route,analytics/export/route,media/[kind]/[id]/route}.ts`. Updated `app/admin/page.tsx`, `app/layout.tsx`, `app/api/artwork/[id]/route.ts`, `app/api/studio/analytics/export/route.ts`, `app/become-creator/page.tsx` and `app/studio/{actions.ts,layout.tsx}`.
+- Added `components/admin/{shell,overview,records,decision}.tsx` with AdminShell, Overview, Recent, Directory, Search, Pager, Portrait, Status, Summary, Detail, ReportDetails, Category, Feature, Enforcement and Decision. Added Surface in `components/layout/surface.tsx`. Updated layout/navigation, community/comments, community/notifications, episodes/form, episodes/list and studio/shows under components.
+- Updated `lib/{catalog,discovery,search,episodes,episode-management,episode-media,episode-request,manage,podcast-request}.ts`, `lib/analytics/{csv,report}.ts` and `lib/community/{access,comments,library,notifications,service}.ts`. The public catalog checks publication, moderation, validation and parent eligibility. Studio shows restrictions separately.
+- Added `tests/unit/admin.test.ts`, `tests/integration/admin.ts` and `tests/e2e/admin-journey.ts`. Updated integration/analytics, integration/history, e2e/accounts.spec and e2e/episode-journey. Updated AGENTS, DESIGN_SYSTEM, README, ARCHITECTURE, DATABASE, PROGRESS and ROADMAP. Added [Administration](ADMINISTRATION.md).
+
+### Data and security verification
+
+- Documented the [schema and ERD](DATABASE.md#administration). Ran `npm run db:migrate` twice against local PostgreSQL. The first applied 0010 and the second confirmed the database was current. A read-only check found ten migrations and zero episodes. No real account was promoted or suspended. No destructive maintenance was performed on the application database.
+- Tested the actual `npm run admin:bootstrap -- bootstrap@example.test --confirm` command on a separate fresh PostgreSQL 18 cluster with a synthetic verified account. One promotion and exactly one audit row succeeded. A repeated command was refused.
+- Ran `npm run test:db -- --reporter=verbose` against disposable PostgreSQL 18. Checked fresh and concurrent migrations, role escalation, stale sessions, self and last-admin protection, revocation on demotion and suspension, creator restrictions, catalog and playback exclusion, preservation of draft state, comment reply visibility, creator restoration denial, Mon category uniqueness, settings, editorial order, duplicate warnings, simultaneous claims, target mismatch, private notes, closure, notices and immutable audit history.
+- Compared six qualified plays, five distinct listeners, one previous-period play and the chart sum to known session data. With `MEASURE_ADMIN=1`, 55,000 temporary session facts in a rolled-back transaction and one warm-up, the 30-day platform statement took 216, 292 and 237 ms in EXPLAIN ANALYZE. A repeat during the final suite took 508, 388 and 277 ms. Measurements exclude the browser and network.
+
+### Verification and follow-up
+
+- `npm run lint`, `npm run typecheck`, `npm test` (38 tests) and `npm run build` passed. The production build includes dynamic administration pages and private mutation, media and export handlers.
+- One browser rerun exposed a race editing Mon text before hydration in Studio. The episode form now waits for hydration before accepting input. Playwright checks the exact replacement text before upload and the stored value afterwards.
+- The final `npm run test:e2e` run passed all 11 tests in Edge against the production build in 2.1 minutes. Verified guest, listener and creator denials on admin pages and APIs, suspended login refusal, admin access, invalid origins and actor fields, private audio redirect with public denial, date validation, CSV privacy, report assignment and dismissal, and creation and archival of a Mon category. Checked all directories, the absence of the listener player, and dashboard, report, user and analytics layouts at 375, 768, 1024 and 1440px. Inspected both phone and desktop dashboard screenshots with test data. The account journey also passed signup, Studio, upload, playback, community, analytics, password recovery and sign-out. `git diff --check` passed.
+- See [manual verification and limits](ADMINISTRATION.md#verification). Tests use local mail and S3 substitutes, real MP3 validation and desktop browser emulation. No live R2, outbound email or physical-device checks. Existing playback grants can last five minutes. Sign-in history before migration is partial. Retention policy and operator access need review before public use. Phase 11 remains unstarted.
+
 ## Phase 9 — Creator Studio analytics
 
 December 15, 2026. Studio shows private listening and follower metrics, a filtered dashboard, podcast and episode drill-downs, previous-period comparisons when enough history exists, charts, sortable episode results and CSV downloads. Playback samples are independent of resume data. Public discovery uses seven days of qualified activity and preserves the existing recent-release fallback.

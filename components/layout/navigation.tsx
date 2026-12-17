@@ -17,7 +17,7 @@ const library: Item[] = [["/library", "Library", Library], ["/library/following"
 const profile: Item = ["/profile", "Profile", UserRound];
 const settings: Item = ["/settings", "Settings", Settings];
 
-function Brand() {
+export function Brand() {
   return <Link className="brand" href="/"><span aria-hidden="true" className="brand-mark"><i/><i/><i/><i/><i/></span>MonEcho</Link>;
 }
 
@@ -73,7 +73,7 @@ function Dropdown({ label, trigger, children }: { label: string; trigger: ReactN
 const themes = { light: Sun, dark: Moon, system: Monitor };
 export type Theme = keyof typeof themes;
 
-function ThemeSwitcher({ initial }: { initial: Theme }) {
+export function ThemeSwitcher({ initial }: { initial: Theme }) {
   const [theme, setTheme] = useState(initial);
   const Icon = themes[theme];
   return <Dropdown label="Choose theme" trigger={<Icon size={20}/>}>
@@ -88,7 +88,7 @@ function ThemeSwitcher({ initial }: { initial: Theme }) {
   </Dropdown>;
 }
 
-function UserMenu({ viewer }: { viewer: NonNullable<Viewer> }) {
+export function UserMenu({ viewer }: { viewer: NonNullable<Viewer> }) {
   return <Dropdown label="Account menu" trigger={<>
     {viewer.image ? <Image src={viewer.image} width={34} height={34} referrerPolicy="no-referrer" unoptimized className="avatar" alt=""/>
       : <span className="avatar">{viewer.name.slice(0, 1).toUpperCase()}</span>}

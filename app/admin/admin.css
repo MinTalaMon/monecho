@@ -1,0 +1,75 @@
+.admin-frame {--rail:0px; margin-left:var(--rail); font-size:15px}
+.admin-frame aside {position:fixed;inset:0 auto 0 0;width:var(--rail);background:var(--rail-bg);border-right:1px solid var(--border);padding:24px 16px;overflow:auto;display:none}
+.admin-frame aside nav {display:grid;gap:3px;margin-top:26px}
+.admin-frame aside nav a,.admin-top,.admin-toggle {display:flex;align-items:center;gap:12px}
+.admin-frame aside nav a {border-radius:10px;padding:10px 14px;min-height:44px;font-weight:550;color:var(--muted-foreground)}
+.admin-frame aside a:hover,.admin-frame tr:hover {background:var(--muted)}
+.admin-frame aside a[aria-current] {background:var(--gold-wash);color:var(--foreground);font-weight:700;box-shadow:inset 3px 0 var(--progress)}
+.admin-frame aside a:last-child {margin-top:16px;border-top:1px solid var(--border)}
+.admin-top {padding:14px var(--gutter);background:var(--background);border-bottom:1px solid var(--border);font-weight:600;font-size:14px}
+.admin-top .tools {margin-left:auto}
+.admin-toggle {min-width:44px;min-height:44px}
+.admin-frame aside[data-open=true] {display:block;position:static;width:100%}
+.admin-frame main {max-width:1480px;padding:32px var(--gutter) 80px;margin:auto}
+.admin-frame h1 {font-size:var(--title-size);line-height:1.25;font-weight:720;letter-spacing:-.035em;margin-bottom:12px}
+.admin-frame h2 {font-size:22px;font-weight:680;letter-spacing:-.025em}
+.admin-frame main :is(p,dl,.actions,form,section) {margin-block:16px}
+.admin-frame main a:not(.pill) {color:var(--ring);text-decoration:underline;text-underline-offset:3px;font-weight:650}
+.admin-frame .actions {flex-wrap:wrap;gap:10px}
+.admin-frame dialog {margin:auto;background:var(--card);color:inherit;border-radius:16px;width:min(480px,94vw);max-height:90dvh;overflow:auto}
+.admin-frame dialog::backdrop {background:#0009}
+.admin-frame dialog form.studio-form {margin:0;gap:16px;padding:clamp(16px,3vw,32px)}
+.admin-frame dialog p {margin:0;max-height:7em;overflow:auto}
+.admin-frame :is(input,textarea,select) {display:block;max-width:100%;width:100%;background:var(--card);border:1px solid var(--input);padding:10px 12px;min-height:44px;border-radius:10px;font-weight:400}
+.admin-frame label {display:grid;min-width:0;gap:6px;font-size:14px;font-weight:650}
+.admin-filters {display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.admin-filters label {flex:1 1 165px}
+.admin-filters label:first-child {flex-basis:235px}
+.admin-table,.admin-panel {border:1px solid var(--border);background:var(--card);border-radius:var(--radius);overflow:hidden}
+.admin-panel {padding:clamp(16px,2vw,24px);min-width:0}
+.admin-table table {width:100%;text-align:left;table-layout:fixed}
+.admin-table th {background:var(--muted);font-size:13px;letter-spacing:.015em;font-weight:650}
+.admin-table th:first-child {width:45%}
+.admin-table :is(td,th) {padding:16px;border-bottom:1px solid var(--border);vertical-align:top}
+.admin-frame small,.admin-frame dt {display:block;color:var(--muted-foreground);font-size:14px}
+.admin-frame dl {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.admin-frame dd {font-weight:650}
+.admin-frame audio {max-width:100%}
+.admin-badge {display:inline-block;font-size:13px;font-weight:650;border-radius:8px;padding:4px 8px;margin:2px;background:var(--muted);color:var(--foreground)}
+.admin-badge[data-alert=true] {color:light-dark(#9e2828,#ffbaba);background:light-dark(#ffe7e7,#481f20)}
+.admin-frame .admin-avatar {border-radius:12px;object-fit:cover;float:left;margin-right:14px}
+.admin-frame .admin-panel li {border-bottom:1px solid var(--border);padding-block:10px}
+@media(min-width:960px){
+  .admin-frame {--rail:clamp(224px,18vw,264px)}
+  .admin-toggle {display:none}
+  .admin-frame aside,.admin-frame aside[data-open=true] {display:block;position:fixed;width:var(--rail)}
+}
+@media(max-width:740px){
+  .admin-table :is(table,tbody,tr,td) {display:block;width:100%}
+  .admin-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .admin-table td {border:none;padding:6px 14px}
+  .admin-table tr {border-bottom:1px solid var(--border);padding:10px 0}
+  .admin-top {gap:4px;padding:12px}
+  .admin-top nav {min-width:0;overflow-wrap:anywhere;font-size:13px}
+  .admin-top .tools {gap:0}
+}
+.admin-frame .report-metrics dt {color:inherit}
+.admin-frame dl.report-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:16px}
+@media(max-width:520px){.admin-frame dl.report-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.admin-toast {position:fixed;right:20px;bottom:20px;border-radius:12px;box-shadow:var(--shadow);background:var(--foreground);color:var(--background);padding:12px 22px;z-index:5}
+.admin-frame .admin-panel .admin-avatar {margin-bottom:14px}
+.admin-frame :is(a,button):focus-visible {outline:3px solid var(--ring);outline-offset:2px}
+.admin-table tbody tr:last-child td {border-bottom:0}
+.admin-panel li:last-child {border-bottom:0}
+.admin-frame dialog h2 {line-height:1.35}
+.admin-frame .admin-badge[data-alert=true] {color:var(--danger)}
+.admin-frame aside [aria-current] svg {stroke-width:2;color:var(--gold-ink)}
+.admin-frame :is([data-action^="suspend"], [data-action^="restrict"], [data-action="archiveCategory"], [data-action="hideComment"]) {
+  &.outline-button {color:var(--danger)}
+  &.studio-form .primary {background:var(--deep-red);color:#fff}
+  &.studio-form .primary:hover:not(:disabled) {background:#741e1e}
+}
+@media(min-width:960px) {
+  .admin-top {min-height:80px}
+  .admin-frame aside nav a {font-size:14px;padding-inline:12px}
+}

@@ -34,6 +34,8 @@ export async function writeComment(db:PoolClient,user:Actor,data:CommentAction) 
   }
   const item=await lockComment(db,id);
   if(action==="hide" || action==="restore") {
+    if(!(await db.query("SELECT id FROM creators WHERE user_id=$1 AND publishing<>'suspended' FOR SHARE",[user.id])).rowCount)
+      throw new InputError("Creator access required.",403);
     if(!["creator","admin"].includes(user.role) || item.owner!==user.id) throw new InputError("Creator access required.",403);
     const hide=action==="hide";
     if(hide ? item.status!=="visible" : item.status!=="hidden" || item.hidden_by!==user.id) missing();
@@ -42,7 +44,7 @@ export async function writeComment(db:PoolClient,user:Actor,data:CommentAction) 
     const log=await db.query("INSERT INTO comment_moderation(comment_id,actor_id,action) VALUES($1,$2,$3) RETURNING id",[id,user.id,action]);
     await notify(db,item.user_id,user.id,action,item.podcast,log.rows[0].id,item.episode_id,id);
   } else {
-    if(item.user_id!==user.id || item.status!=="visible" || (item.rootStatus && !["visible","deleted"].includes(item.rootStatus))) missing();
+    if(item.user_id!==user.id || item.status!=="visible" || (item.rootStatus && !["visible","deleted","removed"].includes(item.rootStatus))) missing();
     if(data.action==="editComment")
       await db.query("UPDATE comments SET content=$2,updated_at=now(),edited_at=now() WHERE id=$1",[id,data.content]);
     else await db.query("UPDATE comments SET status='deleted',content='',deleted_at=now(),updated_at=now() WHERE id=$1",[id]);
@@ -57,12 +59,12 @@ export type CommentItem={
 };
 const source=`FROM ${episodeSources} JOIN comments m ON m.episode_id=e.id
   JOIN profiles a ON a.user_id=m.user_id LEFT JOIN comments root ON root.id=m.parent_id`;
-export const visibleComment="m.status='visible' AND (root.id IS NULL OR root.status IN ('visible','deleted'))";
-const fields=`m.id,m.parent_id AS parent,m.status,m.content,m.created_at AS date,e.id AS episode,e.title,p.title AS podcast,p.id AS show,
+export const visibleComment="m.status='visible' AND (root.id IS NULL OR root.status IN ('visible','deleted','removed'))";
+const fields=`m.id,m.parent_id AS parent,m.status,CASE WHEN m.status='removed' THEN '' ELSE m.content END AS content,m.created_at AS date,e.id AS episode,e.title,p.title AS podcast,p.id AS show,
   m.status='visible' AND coalesce(root.status='visible',true) AS "canReply",
   coalesce(m.hidden_by=$1,false) AS restorable,
-  CASE WHEN m.status<>'deleted' THEN a.display_name END AS name,
-  CASE WHEN m.status<>'deleted' THEN a.avatar_url END AS avatar,
+  CASE WHEN m.status NOT IN ('deleted','removed') THEN a.display_name END AS name,
+  CASE WHEN m.status NOT IN ('deleted','removed') THEN a.avatar_url END AS avatar,
   m.status='visible' AND m.user_id=$1 AS mine,m.edited_at IS NOT NULL AS edited,
   (SELECT count(*)::int FROM comments r WHERE r.parent_id=m.id AND r.status='visible') AS replies`;
 
@@ -70,7 +72,7 @@ export async function discussion(episode:string,user:string|null,page:number,old
   const db=getPool();
   const count=await db.query(`SELECT count(*)::int AS total ${source} WHERE ${publicEpisode} AND e.id=$1 AND ${visibleComment}`,[episode]);
   const roots=(await db.query<CommentItem>(`SELECT ${fields} ${source} WHERE ${publicEpisode} AND e.id=$2 AND m.parent_id IS NULL
-    AND (m.status='visible' OR (m.status='deleted' AND EXISTS(SELECT 1 FROM comments r WHERE r.parent_id=m.id AND r.status='visible')))
+    AND (m.status='visible' OR (m.status IN ('deleted','removed') AND EXISTS(SELECT 1 FROM comments r WHERE r.parent_id=m.id AND r.status='visible')))
     AND ($3::text IS NULL OR m.id=$3)
     ORDER BY m.created_at ${oldest?"ASC":"DESC"},m.id LIMIT 11 OFFSET $4`,[user,episode,thread,thread?0:(page-1)*10])).rows;
   const replies=roots.length ? (await db.query<CommentItem>(`SELECT children.* FROM unnest($3::text[]) ids(id)
@@ -84,7 +86,7 @@ export async function discussion(episode:string,user:string|null,page:number,old
 export async function studioComments(user:string,page:number,podcast?:string,episode?:string) {
   return (await getPool().query<CommentItem>(`SELECT ${fields} ${source}
     WHERE c.user_id=$1 AND ${publicEpisode} AND (m.status='visible' OR (m.status='hidden' AND m.hidden_by=$1))
-    AND (root.id IS NULL OR root.status IN ('visible','deleted') OR root.hidden_by=$1)
+    AND (root.id IS NULL OR root.status IN ('visible','deleted','removed') OR root.hidden_by=$1)
     AND ($2::text IS NULL OR p.id=$2) AND ($3::text IS NULL OR e.id=$3)
     ORDER BY m.created_at DESC,m.id LIMIT 11 OFFSET $4`,[user,podcast,episode,(page-1)*10])).rows;
 }

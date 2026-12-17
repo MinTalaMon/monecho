@@ -1,7 +1,7 @@
 import type { Report,Metrics } from "./report";
 
 type Cell=string|number|null;
-function cell(value:Cell) {
+export function cell(value:Cell) {
   if(value==null) return "";
   if(typeof value==="number") return String(Number(value.toFixed(6)));
   const text=/^[\s\u0000-\u001f]*[=+@\-＝＋－＠]|^[\t\r\n]/u.test(value)?"'"+value:value;

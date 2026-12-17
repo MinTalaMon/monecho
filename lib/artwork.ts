@@ -1,3 +1,4 @@
+import {operationalFailure} from "./log.ts";
 import sharp from "sharp";
 import { getPool } from "./db.ts";
 import { artworkTypes, InputError, maxArtwork } from "./validations/podcast.ts";
@@ -58,5 +59,5 @@ export async function cleanCovers(failedKey?: string) {
       await removeObject(object_key);
       await pool.query("DELETE FROM artwork_cleanup WHERE object_key = $1", [object_key]);
     }));
-  } catch { console.warn("Cover cleanup deferred."); }
+  } catch { operationalFailure("cleanup"); }
 }

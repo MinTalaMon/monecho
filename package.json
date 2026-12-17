@@ -12,11 +12,15 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
+    "admin:bootstrap": "node scripts/admin-bootstrap.ts",
     "analytics:cleanup": "node scripts/analytics-cleanup.ts",
     "media:cleanup": "node scripts/cleanup.ts",
     "db:migrate": "node scripts/migrate.ts",
+    "check:env": "node scripts/check-env.ts",
+    "test:services": "node tests/services.mjs",
     "test": "vitest run tests/unit",
     "test:db": "vitest run tests/integration",
+    "test:isolated": "powershell.exe -NoProfile -File scripts/test-isolated.ps1",
     "test:e2e": "playwright test"
   },
   "dependencies": {

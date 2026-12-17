@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ranges,type Filter,type Period } from "@/lib/analytics/filters";
+import type { Filter, Period } from "@/lib/analytics/filters";
+import { ranges } from "@/lib/form-options";
 
 export function DateFields({dates,range}:{dates:Period;range:Filter["range"]}) {
   const [custom,setCustom]=useState(range==="custom");

@@ -20,7 +20,7 @@ export type Report={
   options:{id:string;title:string}[];series:Point[];retention:number[]|null;
 };
 
-const measures=`count(qualified_at)::int AS plays,
+export const measures=`count(qualified_at)::int AS plays,
   count(DISTINCT listener) FILTER (WHERE qualified_at IS NOT NULL)::int AS listeners,
   coalesce(sum(active_ms),0)/3600000.0 AS hours,
   avg(active_ms) FILTER (WHERE qualified_at IS NOT NULL)/1000.0 AS average,
@@ -38,14 +38,14 @@ export function reportStatement(user:string,f:Filter,d:Period,download=false) {
   const aggregate=(source:string,order:string,paging:string)=>
     `coalesce((SELECT json_agg(r) FROM (SELECT * FROM ${source} ORDER BY ${order},id ${paging}) r),'[]')`;
   const text=`WITH owned AS (
-    SELECT p.id,p.title,p.status,p.cover_image_key FROM podcasts p JOIN creators c ON c.id=p.creator_id
+    SELECT p.id,p.title,p.id IN (SELECT id FROM public_podcasts) AS eligible,p.cover_image_key FROM podcasts p JOIN creators c ON c.id=p.creator_id
     WHERE c.user_id=$1
   ), shows AS (
     SELECT * FROM owned WHERE ($2::text IS NULL OR id=$2)
     AND ($3::text IS NULL OR EXISTS(SELECT 1 FROM episodes WHERE podcast_id=owned.id AND id=$3))
   ), tracks AS (
     SELECT e.id,e.title,p.id AS "showId",p.title AS podcast,to_char(e.first_published_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS published,
-      (p.status='published' AND e.status='published' AND e.audio_status='ready') AS live,
+      (p.eligible AND e.moderation='allowed' AND e.status='published' AND e.audio_status='ready') AS live,
       CASE WHEN e.artwork_object_key IS NOT NULL THEN '/api/episodes/'||e.id||'/artwork'
         WHEN p.cover_image_key IS NOT NULL THEN '/api/artwork/'||p.id END AS art
     FROM shows p JOIN episodes e ON e.podcast_id=p.id WHERE ($3 IS NULL OR e.id=$3)
@@ -91,7 +91,7 @@ export function reportStatement(user:string,f:Filter,d:Period,download=false) {
     (SELECT row_to_json(s) FROM summary s WHERE NOT current_period) AS previous,
     (SELECT json_build_object('likes',coalesce(sum(likes),0),'saves',coalesce(sum(saves),0),
       'comments',coalesce(sum(comments),0),'episodes',count(*) FILTER(WHERE live),
-      'podcasts',(SELECT count(*) FROM shows WHERE status='published'),
+      'podcasts',(SELECT count(*) FROM shows WHERE eligible),
       'followers',(SELECT coalesce(sum(followers),0) FROM podcasts)) FROM performance) AS totals,
     (SELECT json_agg(t ORDER BY label) FROM timeline t) AS series,
     ${aggregate("performance",sort+" DESC NULLS LAST","LIMIT $8 OFFSET $9")} AS episodes,

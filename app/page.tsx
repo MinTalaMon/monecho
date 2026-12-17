@@ -1,3 +1,5 @@
+import { ArrowRight, Podcast, AudioLines } from "lucide-react";
+import {publicMetadata} from "@/lib/metadata";
 import {libraryEpisodes} from "@/lib/community/library";
 import { ListeningHistory } from "@/components/player/history-list";
 import { publishedEpisodes } from "@/lib/episodes";
@@ -10,10 +12,14 @@ import { publicTopics, publishedShows } from "@/lib/catalog";
 import { FeaturedPodcast } from "@/components/catalog/featured";
 import { CategoryCards, CreatorCards, PodcastGrid, SectionHeader } from "@/components/catalog/cards";
 
+export function generateMetadata(){
+  return publicMetadata("/","MonEcho — The Voice of Mon People","Discover and listen to Mon-language podcasts, stories and conversations for Mon communities worldwide.");
+}
+
 export default async function Home() {
   const configured = Boolean(process.env.DATABASE_URL);
   const [shows, featured, topics, episodes, trends, user] = configured
-    ? await Promise.all([publishedShows(), publishedShows({featured:true,limit:3}), publicTopics(),
+    ? await Promise.all([publishedShows({limit:13}), publishedShows({featured:true,limit:3}), publicTopics(),
         publishedEpisodes({limit:5}), activity(), currentUser()])
     : [[], [], [], [], null, null] as const;
   const spotlight = featured.slice(0,3);
@@ -26,12 +32,12 @@ export default async function Home() {
   return <>
     <h1 className="sr-only">The Voice of Mon People</h1>
     {spotlight.length ? <FeaturedPodcast shows={spotlight}/> : !shows.length &&
-      <section className="hero">
-        <Image src="/art/river.webp" fill priority sizes="100vw" alt="A golden pagoda overlooking a river at sunset"/>
+      <section className="hero welcome">
+        <div className="river-art"><Image src="/art/river.webp" fill preload sizes="100vw" alt="A golden pagoda overlooking a river at sunset"/></div>
         <div className="hero-copy">
           <div className="eyebrow">MonEcho</div><h2 lang="mnw">ဘာသာမန်</h2>
           <p>Share your stories, history and culture through Mon-language podcasts.</p>
-          <Link className="pill primary" href="/become-creator">Become a creator</Link>
+          <Link className="pill primary" href="/become-creator">Become a creator <ArrowRight size={18} aria-hidden="true"/></Link>
         </div>
       </section>}
     <ListeningHistory compact/>
@@ -40,10 +46,10 @@ export default async function Home() {
     {(recent.length>0 || !shows.length) && <>
       <SectionHeader title="Recently published" href="/explore"/>
       {recent.length ? <PodcastGrid shows={recent}/> :
-        <p className="muted">{configured ? "No podcasts have been published yet." : "The catalog is currently unavailable."}</p>}
+        <p className="muted catalog-empty"><Podcast size={20} aria-hidden="true"/>{configured ? "No podcasts have been published yet." : "The catalog is currently unavailable."}</p>}
     </>}
     <SectionHeader title="Latest episodes" href="/search?tab=episodes&sort=newest"/>
-    {episodes.length ? <EpisodeList items={episodes.slice(0,5)}/> : <p className="muted">No published episodes yet.</p>}
+    {episodes.length ? <EpisodeList items={episodes.slice(0,5)}/> : <p className="muted catalog-empty"><AudioLines size={20} aria-hidden="true"/>No published episodes yet.</p>}
     {!!picks?.shows.length && <><SectionHeader title={picks.personal ? "Recommended for you" : "Discover more podcasts"}/>
       <PodcastGrid shows={picks.shows}/></>}
     {browse.length>0 && <><SectionHeader title="Browse categories" href="/categories"/><CategoryCards items={browse}/></>}

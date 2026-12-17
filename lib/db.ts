@@ -1,3 +1,4 @@
+import {operationalFailure} from "./log.ts";
 import pg from "pg";
 import { databaseUrl } from "./database-url.ts";
 
@@ -28,9 +29,10 @@ export function getPool(): pg.Pool {
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 3_000,
       statement_timeout: 5_000,
+      idle_in_transaction_session_timeout: 15_000,
       query_timeout: 6_000,
     });
-    pool.on("error", () => console.error("MonEcho lost an idle database connection."));
+    pool.on("error", error => operationalFailure("database",error));
     runtime.monEchoPool = pool;
   }
   return runtime.monEchoPool;

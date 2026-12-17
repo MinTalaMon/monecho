@@ -10,6 +10,8 @@ export default function Page() {
     
     <AuthForm mode="register" />
     <nav aria-label="Account links" className="mt-4 flex flex-wrap gap-x-5 border-t border-border pt-2">
+      <AccountLink href="/privacy">Privacy</AccountLink>
+      <AccountLink href="/terms">Terms</AccountLink>
       <AccountLink href="/login">Already have an account? Log in</AccountLink>
       <AccountLink href="/verify-email">Resend verification</AccountLink>
     </nav>

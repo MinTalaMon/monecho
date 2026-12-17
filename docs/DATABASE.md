@@ -49,7 +49,7 @@ Migration 0006 links each verified account to many episodes through listening_hi
 
 ## Discovery
 
-Migration 0007 reuses creators → podcasts → episodes, podcast_categories and listening_history. No search history or recommendation table is needed. Podcast feature settings belong to the podcast and require a publication timestamp, a feature timestamp and a nonnegative position when enabled. Leaving publication clears the selection. Only a database administrator sets these fields. The migration fills blank descriptions for the twelve original categories.
+Migration 0007 reuses creators → podcasts → episodes, podcast_categories and listening_history. No search history or recommendation table is needed. Podcast feature settings belong to the podcast and require a publication timestamp, a feature timestamp and a nonnegative position when enabled. Leaving publication clears the selection. Only an authorized MonEcho administrator can change editorial selections through the application. The migration fills blank descriptions for the twelve original categories.
 
 Generated search keys retain separate title and description fields for podcasts and episodes. The original display fields are unchanged. Partial GIN indexes over adjacent Unicode character pairs narrow published title suggestions before literal verification. A time-leading history index supports the seven-day window across accounts. The existing user-leading index remains appropriate for personal history. Existing publication, creator ownership, creator slug, per-show episode and bidirectional category indexes serve browsing.
 
@@ -63,16 +63,7 @@ The partial podcasts_featured index follows the carousel order. listening_activi
 
 ### Editorial maintenance
 
-Use a trusted database administrator session in pgAdmin. Substitute the approved published show's actual slug and a nonnegative position. Inspect the returned row. No Studio input or application endpoint accepts these fields.
-
-```sql
-UPDATE podcasts
-SET is_featured = true, featured_at = now(), featured_order = 10
-WHERE slug = 'approved-show-slug' AND status = 'published'
-RETURNING slug, featured_at, featured_order;
-```
-
-To remove the selection, set is_featured to false and both other fields to NULL for the chosen slug. Unpublishing or archiving clears all three automatically. Republishing needs a new editorial decision.
+Use [Featured Content](ADMINISTRATION.md#catalog-and-settings) to manage public shows. Editorial operations require a recent admin session, confirmation and an audited reason. Removing a selection clears its position and timestamp. Unpublishing, archiving and direct podcast restriction also clear it.
 
 ## Community
 
@@ -88,12 +79,39 @@ An insert or delete on podcast_follows appends one podcast_follow_events record 
 
 `npm run analytics:cleanup` previews a batch without changing records. After explicit approval for deletion, `npm run analytics:cleanup -- --apply` processes at most 5,000 per task in one transaction. Expire detailed events after 30 days. Clear played intervals at natural or explicit end and after one idle day for abandoned sessions. Retain session measurements and follower changes for 24 months. Repeat approved maintenance until no eligible rows remain. There is no automatic job or daily summary. All-time figures cover retained records and will change after removal. Account-level deletion cascades to listening sessions and samples. Follow changes permit removing their user reference. Private history deletion affects only resume data. No account-deletion UI is added here.
 
+## Administration
+
+Migration 0010 adds an account suspension flag, a creator publishing policy, separate podcast and episode moderation states, category order and a singleton creator onboarding policy. Public eligibility includes parent and owner status. Sessions cannot be created for suspended users. Administrator review uses the existing removed comment state, with the previous creator hide preserved separately.
+
+Each report can have one assigned administrator, a resolution time and multiple private notes. Moderation decisions reference an administrator and exactly one typed target, plus an optional originating report. Audit records reference the actor and optionally the moderation record. A unique request UUID, status transition, reason and timestamp support investigation. Recipient-specific notices reference the decision and join the same private inbox as community alerts. No personal playback history enters the administration tables.
+
+Account activity uses sign_in_days, one UTC date per account with a successful session creation, seeded from surviving sessions. A cascading foreign key connects each day to its account. No device, session or listening details are copied. Category ordering uses display_order with a default of 100. A unique catalog_key index matches normalized names. Read [Administration](ADMINISTRATION.md) for activity definitions, retention, private data handling and conflict behavior.
+
 ## Relationship diagram
 
-Identity, creator, show, category, episode, upload and listening history relationships are implemented. Community relationships are implemented in 0008. Analytics relationships are implemented in 0009. General administrator audit logs remain future work.
+Identity, creator, show, category, episode, upload and listening history relationships are implemented. Community relationships are implemented in 0008. Analytics relationships are implemented in 0009. Administration relationships are implemented in 0010.
 
 ```mermaid
 erDiagram
+    USER o|--o{ REPORTS : assigned
+    REPORTS ||--o{ REPORT_NOTES : contains
+    USER ||--o{ REPORT_NOTES : writes
+    USER ||--o{ MODERATION_ACTIONS : decides
+    USER o|--o{ MODERATION_ACTIONS : affected
+    CREATORS o|--o{ MODERATION_ACTIONS : affected
+    PODCASTS o|--o{ MODERATION_ACTIONS : affected
+    EPISODES o|--o{ MODERATION_ACTIONS : affected
+    COMMENTS o|--o{ MODERATION_ACTIONS : affected
+    REPORTS o|--o{ MODERATION_ACTIONS : related
+    USER ||--o{ AUDIT_LOGS : performs
+    MODERATION_ACTIONS o|--|| AUDIT_LOGS : records
+    MODERATION_ACTIONS ||--o{ MODERATION_NOTICES : generates
+    USER ||--o{ MODERATION_NOTICES : receives
+    USER ||--o{ SIGN_IN_DAYS : signs_in
+    PLATFORM_SETTINGS {
+        boolean singleton PK
+        boolean creator_onboarding
+    }
     USER ||--o{ SESSION : has
     USER ||--o{ ACCOUNT : authenticates
     USER ||--|| PROFILES : describes
@@ -136,9 +154,12 @@ erDiagram
     EPISODES o|--o{ REPORTS : target
     CREATORS o|--o{ REPORTS : target
     COMMENTS o|--o{ REPORTS : target
-    USER ||--o{ AUDIT_LOGS : administers
 ```
 
 Better Auth also requires verification records keyed by identifier. Profiles and creators reference unique auth users. Listening history enforces uniqueness per account and episode. Playlist updates serialize on the owned playlist row.
 
 Store media keys and verified size, content type and duration in PostgreSQL. Keep binaries in R2. Use timezone-aware timestamps, checks for nonnegative durations and sizes, normalized Unicode text and indexes for publication state, recency, ownership and foreign-key lookups. Each future migration should document its constraints and query paths.
+
+## Phase 11 access model
+
+No table or relationship changes. The migration owner owns the schema and ledger. The separate, non-owner login `monecho_runtime` handles web requests. Apply [runtime grants](../database/runtime-grants.sql) as owner **in the intended database** after migrations. The grants assume a new role with no inherited privileges and a dedicated database with no PUBLIC schema creation rights. They do not revoke pre-existing grants. Use separate maintenance credentials for migrations, cleanup and backups. Creator reports need read access to migration filenames and dates. Keep checksums and all ledger writes inaccessible to the web role. Review grants on every new migration. See [security](SECURITY.md) and [recovery](BACKUP_RECOVERY.md).

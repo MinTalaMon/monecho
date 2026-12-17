@@ -21,7 +21,6 @@ export const transitions = {
 } as const;
 export type Action = keyof typeof transitions;
 export type Status = "draft" | "published" | "archived";
-export const maxArtwork = 5 * 1024 * 1024;
-export const artworkTypes = ["image/jpeg", "image/png", "image/webp"];
+export { maxArtwork, artworkTypes } from "../form-options.ts";
 
 export { InputError } from "../input-error.ts";

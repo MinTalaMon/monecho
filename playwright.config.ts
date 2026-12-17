@@ -1,3 +1,4 @@
+import {runtimeDatabase} from "./tests/database";
 import { defineConfig } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 
@@ -11,7 +12,9 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     env: {
-      DATABASE_URL: process.env.TEST_DATABASE_URL || "",
+      MONECHO_TEST_MEDIA_ORIGIN: "http://127.0.0.1:3181",
+      MONECHO_TEST: "loopback",
+      DATABASE_URL: runtimeDatabase(),
       BETTER_AUTH_URL: baseURL,
       BETTER_AUTH_SECRET: randomBytes(48).toString("base64url"),
       RESEND_API_KEY: "test-local-mail-only",

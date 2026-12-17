@@ -1,3 +1,4 @@
+import {operationalFailure} from "@/lib/log";
 import { currentUser,requireUser } from "@/lib/session";
 import { InputError } from "@/lib/input-error";
 import { budget } from "@/lib/search-limit";
@@ -11,7 +12,7 @@ export async function GET(request:Request) {
   try {
     const user=await currentUser();
     if(!user) throw new InputError("Sign in required.",401);
-    if(!["creator","admin"].includes(user.role)) throw new InputError("Creator access required.",403);
+    if(user.publishing==="suspended" || !["creator","admin"].includes(user.role)) throw new InputError("Creator access required.",403);
     await requireUser("creator");
     if(!allow()) throw new InputError("Try again in a minute.",429);
     const params=new URL(request.url).searchParams;
@@ -21,6 +22,7 @@ export async function GET(request:Request) {
       "Content-Disposition":'attachment; filename="monecho-'+data.dates.from+'-'+data.dates.to+'.csv"',
       "X-Content-Type-Options":"nosniff"}});
   } catch(error) {
+    if(!(error instanceof InputError)) operationalFailure("analytics",error);
     return Response.json({error:error instanceof InputError?error.message:"Export unavailable."},
       {status:error instanceof InputError?error.status:503,headers});
   }

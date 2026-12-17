@@ -22,7 +22,7 @@ export function CreatorForm({ creator, name }: { creator?: Creator; name: string
     } catch { setMessage("Couldn’t connect. Please try again."); }
     finally { setPending(false); }
   }
-  return <form onSubmit={submit} className="studio-form" aria-busy={pending}>
+  return <form method="post" onSubmit={submit} className="studio-form" aria-busy={pending}>
     <Field label="Creator display name" name="displayName" defaultValue={creator?.name ?? name} required maxLength={80}/>
     <Field label="Creator username" name="slug" defaultValue={creator?.slug} minLength={3} maxLength={32} required
       aria-describedby="creator-hint"/>

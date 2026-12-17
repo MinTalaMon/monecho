@@ -10,7 +10,7 @@ import {useMutation} from "./provider";
 export function PlaylistForm({list,episode}:{list?:Playlist;episode?:string}) {
   const {busy,error,run}=useMutation();
   const router=useRouter();
-  return <form className="community-form studio-form" onSubmit={event=>{
+  return <form method="post" className="community-form studio-form" onSubmit={event=>{
     event.preventDefault();
     const data=new FormData(event.currentTarget);
     const fields={title:String(data.get("title")),description:String(data.get("description"))};

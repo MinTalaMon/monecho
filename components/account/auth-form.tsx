@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
+const subscribe = () => () => {};
 const actions = {
   login: ["sign-in/email", "Log in"], register: ["sign-up/email", "Create account"],
   verify: ["send-verification-email", "Send verification link"], forgot: ["request-password-reset", "Send reset link"],
@@ -14,6 +15,7 @@ const actions = {
 type Mode = keyof typeof actions;
 
 export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const [pending, setPending] = useState(false);
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
@@ -56,7 +58,7 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
     } finally { setPending(false); }
   }
 
-  return <form className="space-y-4" onSubmit={submit} aria-busy={pending}>
+  return <form method="post" className="space-y-4" onSubmit={submit} aria-busy={pending}>
     {mode === "register" && <Field label="Display name" name="name" autoComplete="name" required maxLength={80} />}
     {mode !== "reset" && mode !== "logout" && <Field label="Email address" name="email" autoComplete="email" type="email" required maxLength={254} />}
     {hasPassword && <div>
@@ -72,7 +74,7 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
     </div>}
     {error && <p role="alert" className="feedback-error">{error}</p>}
     {message && <p role="status" className="rounded-lg bg-muted p-3 text-sm">{message}</p>}
-    <Button disabled={pending} className="w-full">{pending ? "Please wait…" : label}</Button>
+    <Button disabled={!hydrated || pending} className="w-full">{pending ? "Please wait…" : label}</Button>
   </form>;
 }
 

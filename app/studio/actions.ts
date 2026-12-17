@@ -14,6 +14,7 @@ export async function updateCreator(data: FormData, create: boolean) {
   try {
     await saveCreator(user.id, values.data, create);
   } catch (error) {
+    if(error instanceof InputError) return error.message;
     if (error instanceof Error && "code" in error && error.code === "23505") {
       return "That username or account already has a creator profile.";
     }

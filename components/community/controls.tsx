@@ -28,7 +28,7 @@ export function EngagementControls({id,title,show=false,detail=false}:{id:string
   const count=state?.count;
   return <div className={"community-actions"+(detail?" prominent":"")}>
     <button type="button" className="community-button" disabled={busy || !state} aria-pressed={active}
-      aria-label={label+" "+title} title={label} onClick={()=>change(show?"follow":"like",!active)}>
+      aria-label={label+" "+title+(!show && !detail?" · "+(count??"…")+(count===1?" like":" likes"):"")} title={label} onClick={()=>change(show?"follow":"like",!active)}>
       <Icon size={18} fill={active && !show?"currentColor":"none"}/>{(show || detail) && label}
       {!show && !detail && <span>{count ?? "…"}</span>}
     </button>
@@ -90,7 +90,7 @@ export function ReportButton({id,target}:{id:string;target:ReportTarget}) {
     <dialog className="community-dialog" ref={dialog} aria-label={"Report "+target}>
       <div className="dialog-title"><h2>Report {target}</h2><button aria-label="Close" onClick={()=>dialog.current?.close()}><X/></button></div>
       {done ? <p role="status">Your report has been submitted for review.</p> :
-      <form className="community-form" onSubmit={e=>{
+      <form method="post" className="community-form" onSubmit={e=>{
         e.preventDefault();
         const fields=new FormData(e.currentTarget);
         const reason=reasons.find(r=>r===fields.get("reason"));

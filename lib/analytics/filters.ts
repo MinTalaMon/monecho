@@ -3,7 +3,7 @@ import { InputError } from "../input-error";
 
 export const sorts={plays:"Qualified plays",listeners:"Unique listeners",hours:"Listening hours",
   average:"Average duration",completion:"Completion",published:"Newest first",likes:"Likes",comments:"Comments",saves:"Saves"};
-export const ranges={today:"Today",7:"Last 7 days",30:"Last 30 days",90:"Last 90 days",all:"All time",custom:"Custom dates"};
+
 const optionalId=z.union([z.uuid(),z.literal("")]).optional().transform(v=>v||undefined);
 const date=z.union([z.iso.date(),z.literal("")]).optional();
 const schema=z.strictObject({

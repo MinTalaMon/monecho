@@ -1,12 +1,12 @@
 import {getPool} from "../db";
 import {publishedShows} from "../catalog";
-import {episodeSources,publicEpisode,publishedEpisodes} from "../episodes";
+import {episodeSources,publicPodcast,publicEpisode,publishedEpisodes} from "../episodes";
 import {visibleComment} from "./comments";
 
 export async function following(user:string,q:string,page:number,updated:boolean) {
   const {rows}=await getPool().query<{id:string;date:Date}>(`SELECT p.id,f.created_at AS date
     FROM podcast_follows f JOIN podcasts p ON p.id=f.podcast_id JOIN creators c ON c.id=p.creator_id
-    WHERE f.user_id=$1 AND p.status='published' AND ($2='' OR strpos(p.title_key,catalog_key($2))>0
+    WHERE f.user_id=$1 AND ${publicPodcast} AND ($2='' OR strpos(p.title_key,catalog_key($2))>0
       OR strpos(catalog_key(c.display_name),catalog_key($2))>0)
     ORDER BY ${updated?`greatest(p.updated_at,(SELECT e.published_at FROM episodes e WHERE e.podcast_id=p.id AND ${publicEpisode}
       ORDER BY e.published_at DESC,e.id LIMIT 1))`:"f.created_at"} DESC,f.id LIMIT 11 OFFSET $3`,[user,q,(page-1)*10]);
@@ -27,7 +27,7 @@ export async function libraryEpisodes(user:string,section:"saved"|"liked"|"feed"
 
 export async function studioCommunity(user:string) {
   const {rows}=await getPool().query<{followers:number;likes:number;comments:number}>(`WITH shows AS (
-    SELECT p.id FROM podcasts p JOIN creators c ON c.id=p.creator_id WHERE c.user_id=$1 AND p.status='published'
+    SELECT p.id FROM podcasts p JOIN creators c ON c.id=p.creator_id WHERE c.user_id=$1 AND ${publicPodcast}
   ), tracks AS (SELECT e.id FROM ${episodeSources} WHERE c.user_id=$1 AND ${publicEpisode})
   SELECT (SELECT count(*)::int FROM podcast_follows WHERE podcast_id IN (SELECT id FROM shows)) AS followers,
     (SELECT count(*)::int FROM episode_likes WHERE episode_id IN (SELECT id FROM tracks)) AS likes,

@@ -1,6 +1,6 @@
 import { getPool } from "./db";
 import { publicCreators, publishedShows } from "./catalog";
-import { episodeSources, publicEpisode, publishedEpisodes } from "./episodes";
+import { episodeSources, publicPodcast, publicEpisode, publishedEpisodes } from "./episodes";
 
 export const activitySql = `
   WITH activity AS (
@@ -48,7 +48,7 @@ export async function recommendations(userId: string | null, displayed: string[]
           ORDER BY e.published_at DESC,e.id LIMIT 1) AS latest
       FROM podcasts p JOIN podcast_categories pc ON p.id=pc.podcast_id
       JOIN categories k ON k.id=pc.category_id AND k.is_active LEFT JOIN interests i ON i.category_id=k.id
-      WHERE p.status='published' AND NOT p.id=ANY($2::text[]) AND p.id NOT IN (SELECT id FROM recent)
+      WHERE ${publicPodcast} AND NOT p.id=ANY($2::text[]) AND p.id NOT IN (SELECT id FROM recent)
       GROUP BY p.id
     ), diverse AS (
       SELECT id,affinity,is_featured,greatest(latest,published_at) AS fresh,

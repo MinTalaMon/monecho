@@ -47,7 +47,7 @@ export async function exerciseAnalytics(page:Page,guest:APIRequestContext,db:pg.
     await expect(main.getByRole("group",{name:"Listening hours"}).locator(".recharts-bar-rectangle:visible").first()).toBeVisible();
     if(width===768) {
       const label=main.locator(".analytics-plot svg tspan").first();
-      await expect(label).toHaveCSS("fill","rgb(176, 176, 181)");
+      await expect(label).toHaveCSS("fill","rgb(181, 176, 164)");
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(width!==1024) await page.screenshot({path:test.info().outputPath("report-"+width+".png"),fullPage:true});

@@ -16,5 +16,5 @@ export const profileSchema = z.object({
   preferredLanguage: z.enum(["mnw", "en", "my"]),
 });
 
-export const languages = { mnw: "Mon", en: "English", my: "Burmese" };
+export { languages } from "../form-options.ts";
 export type Profile = z.infer<typeof profileSchema>;

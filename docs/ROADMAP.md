@@ -11,8 +11,8 @@
 | 7. Discovery | Implemented Mon Unicode search, suggestions, category browsing, featured podcasts, seven-day activity rankings and private content recommendations. |
 | 8. Community | Implemented follows, likes, threaded comments, creator moderation, bookmarks, private playlists, in-app notifications and reports. |
 | 9. Creator analytics | Implemented qualified listening sessions, opt-in guest counts, follower changes, creator reports, retention, charts, CSV and seven-day rankings. |
-| 10. Administration | Management, moderation, platform analytics and audit logs. |
-| 11. Production preparation | Security, accessibility, performance, integration and E2E review, build and recovery planning. |
+| 10. Administration | Implemented account and content controls, private report review, moderation, editorial selection, platform analytics, audit history and creator onboarding settings. |
+| 11. Production preparation | Local testing, security fixes, policy drafts, performance measurements and isolated recovery. See [open gates](PRODUCTION_READINESS.md). |
 | 12. Deployment | Deferred until hosting and infrastructure are selected separately. |
 
-End each phase with verification and a progress report. Phases 1–9 are implemented. Start Phase 10 only after explicit instruction.
+End each phase with verification and a progress report. Phase 11 ends at local preparation. Phase 12 requires explicit instruction.

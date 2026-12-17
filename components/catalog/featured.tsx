@@ -10,8 +10,8 @@ import type { Podcast } from "@/lib/catalog";
 export function FeaturedPodcast({ shows }: { shows: Podcast[] }) {
   const [index, setIndex] = useState(0);
   const show = shows[index] ?? shows[0];
-  return <section aria-label="Featured podcasts" className="hero">
-    {show.art && <Image src={show.art} fill priority unoptimized alt={show.title + " cover"}/>}
+  return <section aria-label="Featured podcasts" className="hero featured">
+    {show.art && <div className="featured-art"><Image src={show.art} fill preload unoptimized alt={show.title + " cover"}/></div>}
     <div className="hero-copy" aria-live="polite">
       <div className="eyebrow"><Radio size={18}/>Featured podcast</div>
       <h2 lang="mnw" className="line-clamp-2">{show.title}</h2>

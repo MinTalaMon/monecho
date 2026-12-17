@@ -1,3 +1,4 @@
+import {testDatabase} from "../database";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
@@ -9,13 +10,12 @@ import { checkPodcastTransactions } from "./podcasts";
 const execute = promisify(execFile);
 
 it("serializes migrations and verifies health, ownership, pagination and creator transactions", async () => {
-  const url = process.env.TEST_DATABASE_URL;
-  if (!url) throw new Error("Set TEST_DATABASE_URL to an empty, dedicated test database.");
+  const url = testDatabase();
   const client = new pg.Client({ connectionString: url });
   const oldUrl = process.env.DATABASE_URL;
   await client.connect();
   try {
-    const existing = await client.query("SELECT to_regclass('public.schema_migrations') AS ledger");
+    const existing = await client.query("SELECT min(relname) AS ledger FROM pg_class WHERE relnamespace='public'::regnamespace");
     expect(existing.rows[0].ledger, "This test requires a fresh migration ledger.").toBeNull();
 
     const run = () => execute(process.execPath, ["scripts/migrate.ts"], {
@@ -38,4 +38,4 @@ it("serializes migrations and verifies health, ownership, pagination and creator
     else process.env.DATABASE_URL = oldUrl;
     await client.end();
   }
-}, 30_000);
+}, 120_000);

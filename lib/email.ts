@@ -4,6 +4,9 @@ import { z } from "zod";
 export type AccountEmail = { purpose: "verify" | "reset"; to: string; url: string };
 
 export function emailConfigured() {
+  if (process.env.RESEND_BASE_URL && !(process.env.MONECHO_TEST==="loopback" &&
+      process.env.RESEND_API_KEY==="test-local-mail-only" && /^http:\/\/127\.0\.0\.1:\d{4,5}$/.test(process.env.RESEND_BASE_URL)))
+    return false;
   return Boolean(process.env.RESEND_API_KEY?.trim()) && z.email().safeParse(process.env.EMAIL_FROM).success;
 }
 

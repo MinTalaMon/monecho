@@ -57,7 +57,7 @@ export async function exerciseCommunity(page:Page,guest:APIRequestContext,db:pg.
   await first.getByRole("button",{name:"Restore"}).click();
   await expect(first.getByRole("button",{name:"Hide"})).toBeVisible();
   await page.goto("/library/liked");
-  await button("Unlike "+title).click();
+  await button("Unlike "+title+" · 1 like").click();
   await expect(main.locator(".episode-row")).toHaveCount(0);
   await page.goto("/library/saved");
   await button("Add to playlist "+title).click();

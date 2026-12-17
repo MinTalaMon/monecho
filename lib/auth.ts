@@ -1,3 +1,4 @@
+import { siteOrigin } from "./site.ts";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { z } from "zod";
@@ -8,15 +9,7 @@ import { displayName } from "./validations/profile.ts";
 const mailPaths = new Set(["/sign-up/email", "/send-verification-email", "/request-password-reset"]);
 
 export function createAuth() {
-  const origin = z.url().parse(process.env.BETTER_AUTH_URL);
-  const url = new URL(origin);
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if ((!local || url.protocol !== "http:") && url.protocol !== "https:") {
-    throw new Error("Use HTTPS for the authentication origin or HTTP on loopback.");
-  }
-  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-    throw new Error("BETTER_AUTH_URL must be an origin.");
-  }
+  const url = new URL(siteOrigin());
   const secret = z.string().min(32).parse(process.env.BETTER_AUTH_SECRET);
   return betterAuth({
     appName: "MonEcho",
@@ -48,7 +41,13 @@ export function createAuth() {
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
       ipAddress: { ipAddressHeaders: [] },
     },
-    logger: { level: "warn", log: (level) => console.warn(`MonEcho authentication event (${level}).`) },
+    logger: { level: "warn", log: (level) => console.warn(JSON.stringify({area:"auth",level})) },
+    databaseHooks: {
+      session: { create: { before: async session=>{
+        const result=await getPool().query('SELECT id FROM "user" WHERE id=$1 AND NOT suspended',[session.userId]);
+        if(!result.rowCount) throw new APIError("FORBIDDEN",{message:"Sign in unavailable."});
+      }}},
+    },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (mailPaths.has(ctx.path) && !emailConfigured()) {

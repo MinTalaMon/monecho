@@ -14,7 +14,7 @@ Use the shared pg pool for individual queries. Check out one client for the life
 
 ## Authentication and REST
 
-When Phase 2 starts, generate the schema for the selected Better Auth version and inspect its SQL. Let Better Auth handle sessions, credentials and verification. Verify roles and ownership for each protected resource. Validate request shapes with Zod, enforce appropriate rate limits and CSRF protection, and document response status codes. Send reset and verification mail through Resend. Keep server errors and secrets out of responses.
+Before changing Better Auth versions, compare generated SQL with the applied schema. Let Better Auth handle sessions, credentials and verification. Verify roles and ownership for each protected resource. Validate request shapes with Zod, enforce appropriate rate limits and CSRF protection, and document response status codes. Send reset and verification mail through Resend. Keep server errors and secrets out of responses.
 
 ## Audio and media
 
@@ -22,4 +22,4 @@ Keep unverified R2 objects private. Use unique keys, bounded presigned uploads a
 
 ## Verification and performance
 
-Use Vitest for pure logic and route contracts, PostgreSQL for SQL integration and Playwright for browser journeys. Exercise success, failures, duplicate requests and ownership boundaries as each becomes relevant. Keep private data out of shared caches. Measure performance using representative data before adding indexes or infrastructure.
+Follow docs/TESTING.md. Keep browser and database runs inside the disposable loopback cluster. Use Vitest for pure logic and route contracts, PostgreSQL for SQL integration and Playwright for browser journeys. Exercise success, failures, duplicate requests and ownership boundaries as each becomes relevant. Keep private data out of shared caches. Measure performance using representative data before adding indexes or infrastructure.

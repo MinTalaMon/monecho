@@ -56,7 +56,7 @@ export async function exerciseStudio(page: Page, guest: APIRequestContext, db: p
   await page.goto(path + "/edit");
   await page.getByLabel("Podcast title").fill("ဘာသာမန်");
   await page.getByLabel("Mon History").uncheck();
-  await page.getByLabel("Cover artwork").setInputFiles("public/art/2.webp");
+  await page.getByLabel("Cover artwork").setInputFiles("tests/fixtures/2.webp");
   await expect(page.getByAltText("Cover preview")).toBeVisible();
   await button("Save changes").click();
   await expect(main.getByText("Podcast saved.")).toBeVisible();
@@ -68,7 +68,7 @@ export async function exerciseStudio(page: Page, guest: APIRequestContext, db: p
   expect((await api.get(art)).status()).toBe(200);
   const category = (await db.query("SELECT category_id FROM podcast_categories WHERE podcast_id=$1", [show.id])).rows;
   expect(category).toHaveLength(1);
-  const cover = { name: "cover.webp", mimeType: "image/webp", buffer: await readFile("public/art/3.webp") };
+  const cover = { name: "cover.webp", mimeType: "image/webp", buffer: await readFile("tests/fixtures/3.webp") };
   const edit = { title: "ဘာသာမန်", description: "ယေန်သၞာၚ်မန်", language: "mnw", artwork: cover };
   const failed = await api.patch(endpoint, { headers, multipart: { ...edit, categories: randomUUID() } });
   expect(failed.status()).toBe(400);

@@ -32,7 +32,7 @@ export function EpisodeActions({ id, status }: { id: string; status: Status }) {
   }
   return <>
     <button className="pill primary" disabled={busy} onClick={() => change(action)}>{busy ? "Saving…" : action[0].toUpperCase() + action.slice(1)}</button>
-    {status !== "archived" && <button className="pill outline-button" disabled={busy} onClick={() => change("archive")}>Archive</button>}
+    {status !== "archived" && <button className="pill outline-button destructive" disabled={busy} onClick={() => change("archive")}>Archive</button>}
     {message && <p className="feedback-error" role="alert">{message}</p>}
   </>;
 }
